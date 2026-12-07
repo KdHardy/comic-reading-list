@@ -125,7 +125,7 @@ export function DividerRow({ entry, orderingDisabled, readOnly = false, onSave, 
         className="drag-handle"
         aria-label="Drag to reorder"
         disabled={orderingDisabled}
-        title={readOnly ? 'Requires network' : undefined}
+        title={orderingDisabled ? 'Requires network' : undefined}
         {...attributes}
         {...listeners}
       >

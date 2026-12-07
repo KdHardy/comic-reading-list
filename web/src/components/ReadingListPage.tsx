@@ -424,7 +424,9 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
   if (loading) return <div className="app-status">Loading list…</div>;
   if (error) return <div className="app-status app-status-error">{error}</div>;
 
-  const orderingDisabled = readOnly || hideRead;
+  // Offline/read-only blocks reorder. Hide-read does not — visible order is
+  // merged back into the full list via mergeVisibleEntryOrder (see 0f16313).
+  const orderingDisabled = readOnly;
 
   return (
     <div className="reading-list-page">

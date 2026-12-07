@@ -129,9 +129,7 @@ export function BookRow({
         className="drag-handle"
         aria-label="Drag to reorder"
         disabled={orderingDisabled}
-        title={
-          readOnly ? 'Requires network' : orderingDisabled ? 'Show read comics to reorder' : undefined
-        }
+        title={orderingDisabled ? 'Requires network' : undefined}
         {...attributes}
         {...listeners}
       >
