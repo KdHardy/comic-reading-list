@@ -209,15 +209,29 @@ provider and checks the app's write secret.
 | Music | MusicBrainz + Cover Art Archive | None | Manual |
 | Games | IGDB | Twitch client ID and secret | RAWG |
 
-What's known so far, from web searches only. **No provider has been called yet**; checking them is a
-Phase 2 task:
+Checked on 2026-12-30:
 
-- Open Library documents 1 request/second, or 3 with an identifying User-Agent.
-- TMDB requires attribution in the app, and a written agreement for commercial use. Its "where to
-  watch" data also requires crediting JustWatch.
-- MusicBrainz requires a meaningful User-Agent; 1 request/second is the commonly cited limit.
-- IGDB signs in through Twitch; 4 requests/second is the commonly cited limit. Its terms for
-  personal use still need checking.
+| Provider | Result |
+| --- | --- |
+| Open Library | **Works.** One search returned author, year, cover, pages and ISBNs, in about 1.4 s. It has 2026 books. ISBNs and publishers cover every edition, so don't treat them as describing one copy |
+| MusicBrainz | **Works, with care.** Two early requests got "server busy" (503); spaced-out retries succeeded, so the adapter needs retry with a delay |
+| TMDB, IGDB, RAWG | Reachable, but each needs a key. Results not checked yet |
+| Google Books | Refused a keyless request (429). Would need a key |
+| Cover image hosts | Not checked |
+
+**Songs need special handling.** Searching for "Billie Jean" by Michael Jackson returned 156
+recordings: live versions, reissues and undated duplicates. Searching MusicBrainz *singles* instead
+gave one clean dated result for "Thriller". Proposed: search albums and singles first, with
+recordings as a fallback for songs never released as singles.
+
+Limits and terms:
+
+- Open Library allows 1 request/second, or 3 if the User-Agent includes a contact email.
+- MusicBrainz allows 1 request/second per IP address, refuses everything while over it, and asks for
+  a contact URL or email in the User-Agent. See Q10.
+- Reported by web search, not yet confirmed at the source: TMDB requires attribution, a written
+  agreement for commercial use, and JustWatch credit for "where to watch" data. IGDB signs in
+  through Twitch and is commonly cited at 4 requests/second; its personal-use terms need checking.
 
 ## 7. Browser extension
 
@@ -271,3 +285,4 @@ first, because they shape the Phase 1 tables.
 | Q7 | Do you want ratings? | Not in the first release |
 | Q8 | Is it fine that anyone with the site's API key can read all lists? | Leave as is |
 | Q9 | Does the app need a new name? | Keep the name for now |
+| Q10 | What contact should the app send to Open Library and MusicBrainz? | The app's public URL, not an email |

@@ -19,6 +19,7 @@ same pull request as the work: tick the task, and log any decision that changes 
 
 - [x] Review the current app and production schema
 - [x] Draft the spec
+- [x] Try the search providers: Open Library and MusicBrainz work; the others need keys
 - [ ] Answer Q1 to Q3 (they shape the Phase 1 tables)
 - [ ] Merge or close [PR 21](https://github.com/KdHardy/comic-reading-list/pull/21), whose migrations are already live
 - [ ] Capture production's real schema as a test fixture
@@ -36,7 +37,7 @@ same pull request as the work: tick the task, and log any decision that changes 
 
 ## Phase 2: Books
 
-- [ ] Call Open Library and Google Books for real; confirm limits, terms and cover links
+- [ ] Confirm Open Library cover links display in the app
 - [ ] `media-search` Edge Function with a book adapter and rate cap
 - [ ] New-list form with type; list picker grouped by type; `#/list/<id>` URLs
 - [ ] Search-and-add and manual entry
@@ -63,7 +64,8 @@ same pull request as the work: tick the task, and log any decision that changes 
 
 - [ ] Confirm TMDB terms; get a key; add attribution
 - [ ] Movie adapter and rows
-- [ ] Music adapter (MusicBrainz, Cover Art Archive) and rows for albums and songs
+- [ ] Music adapter (MusicBrainz, Cover Art Archive) with retry, and singles searched before recordings
+- [ ] Rows for albums and songs
 
 ## Phase 6: Extras
 
