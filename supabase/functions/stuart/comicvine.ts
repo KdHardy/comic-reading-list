@@ -33,6 +33,7 @@ import {
   titleLooselyMatches,
   publishersMatch,
   type BookGroup,
+  type CandidateFilterResult,
   type GroupBook,
   type VolumeCandidate,
 } from './matching.ts';
@@ -230,11 +231,23 @@ export class ComicVineAdapter implements SeriesAdapter {
   }
 
   /**
+   * filterCandidates without the volumes already ruled out. Looking for another
+   * run of a series ("X-Men" 2021 after "X-Men" 2019) takes exact titles only,
+   * or excluding the exact one would let "X-Men: Red" in.
+   */
+  private fittingCandidates(group: BookGroup, all: readonly VolumeCandidate[], context: AdapterContext): CandidateFilterResult {
+    const excluded = context.excludedSourceIds;
+    if (!excluded?.size) return filterCandidates(group, all);
+    const result = filterCandidates(group, all.filter((v) => !excluded.has(v.sourceId)));
+    return result.loose ? { ...result, candidates: [], loose: false } : result;
+  }
+
+  /**
    * ComicVine's search ranks exact titles first, so it's the main lookup. The
    * name filter (a substring match, unsorted) is the fallback when search
    * turns up nothing usable.
    */
-  private async findCandidates(group: BookGroup): Promise<{ volumes: CvVolume[]; all: VolumeCandidate[] }> {
+  private async findCandidates(group: BookGroup, context: AdapterContext): Promise<{ volumes: CvVolume[]; all: VolumeCandidate[] }> {
     const search = await this.get<CvVolume[]>('search', 'search/', {
       query: searchTitle(group),
       resources: 'volume',
@@ -243,7 +256,7 @@ export class ComicVineAdapter implements SeriesAdapter {
     });
     let volumes = search.status_code === 1 ? search.results : [];
 
-    if (filterCandidates(group, volumes.map((v) => this.toCandidate(v))).candidates.length === 0) {
+    if (this.fittingCandidates(group, volumes.map((v) => this.toCandidate(v)), context).candidates.length === 0) {
       const byName = await this.get<CvVolume[]>('volumes', 'volumes/', {
         filter: `name:${this.filterValue(searchTitle(group))}`,
         field_list: VOLUME_FIELDS,
@@ -277,7 +290,8 @@ export class ComicVineAdapter implements SeriesAdapter {
   private async findVolumeByIssue(
     group: BookGroup,
     probe: GroupBook,
-    allowLoose: boolean
+    allowLoose: boolean,
+    context: AdapterContext
   ): Promise<{ volume: CvVolume | null; details: Record<string, unknown> }> {
     const number = this.filterValue(probe.number!);
     const title = searchTitle(group);
@@ -300,6 +314,7 @@ export class ComicVineAdapter implements SeriesAdapter {
       }));
     const firstFitting = async (ranked: ReturnType<typeof rank>): Promise<CvVolume | null> => {
       for (const { issue } of ranked) {
+        if (context.excludedSourceIds?.has(String(issue.volume!.id))) continue;
         if (tried.has(issue.volume!.id) || tried.size >= 3) continue;
         tried.add(issue.volume!.id);
         const volume = await this.volumeById(String(issue.volume!.id));
@@ -446,7 +461,7 @@ export class ComicVineAdapter implements SeriesAdapter {
   private async matchFromCache(group: BookGroup, context: AdapterContext): Promise<CachedVolume | null> {
     const probe = pickProbeBook(group);
     if (!probe) return null;
-    const { candidates, loose } = filterCandidates(group, context.cache.volumes);
+    const { candidates, loose } = this.fittingCandidates(group, context.cache.volumes, context);
     if (loose) return null;
     const want = normalizeIssueNumber(probe.number);
 
@@ -493,7 +508,7 @@ export class ComicVineAdapter implements SeriesAdapter {
     let cached: CachedVolume | null = null;
     let detailsFetched = false;
 
-    if (context.knownSourceId) {
+    if (context.knownSourceId && !context.excludedSourceIds?.has(context.knownSourceId)) {
       cached = context.cache.volumes.find((v) => v.sourceId === context.knownSourceId) ?? null;
       if (!cached) {
         chosen = await this.volumeById(context.knownSourceId);
@@ -517,8 +532,8 @@ export class ComicVineAdapter implements SeriesAdapter {
 
     if (!chosen) {
       const title = searchTitle(group);
-      const { volumes, all } = await this.findCandidates(group);
-      const { candidates, loose, estimatedStart, rejected } = filterCandidates(group, all);
+      const { volumes, all } = await this.findCandidates(group, context);
+      const { candidates, loose, estimatedStart, rejected } = this.fittingCandidates(group, all, context);
       const summary = (c: VolumeCandidate) => ({
         id: c.sourceId,
         name: c.name,
@@ -592,8 +607,8 @@ export class ComicVineAdapter implements SeriesAdapter {
 
       // Search didn't turn up the run: look the issue itself up by number and date.
       if (!chosen) {
-        const exactTitleFits = candidates.length > 0 && !loose;
-        const byIssue = await this.findVolumeByIssue(group, pickLookupBook(group) ?? probe, !exactTitleFits);
+        const allowLoose = (candidates.length === 0 || loose) && !context.excludedSourceIds?.size;
+        const byIssue = await this.findVolumeByIssue(group, pickLookupBook(group) ?? probe, allowLoose, context);
         if (!byIssue.volume) {
           return { ...failure, details: { ...(failure.details as object), issue_lookup: byIssue.details } };
         }

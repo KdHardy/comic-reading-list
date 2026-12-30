@@ -85,8 +85,10 @@ For each group of pending books with the same series/volume/publisher text:
    around June 2020; Action Comics 2016 starts at #957, so #1041 in 2022 → 2015).
    It's only an ordering: twice-monthly runs drift, and the date check decides.
 4. **Check every comic:** each dated comic must be a solid date match with its
-   own issue in that volume; one that isn't is recorded as a `date_mismatch`
-   failure rather than attached.
+   own issue in that volume. Comics that aren't may belong to another run with
+   the same name ("X-Men" 2019 and 2021), so up to two more runs with exactly
+   that title are looked for. A comic that fits none is recorded as a
+   `date_mismatch` failure rather than attached.
 5. If search didn't turn up the run, **look the issue up directly**: every issue
    with that number released within a month (then a quarter) of the comic's
    date, in the same year, keeping those whose volume title matches. A similar

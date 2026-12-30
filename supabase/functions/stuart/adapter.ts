@@ -97,6 +97,11 @@ export interface AdapterContext {
   knownStorylineIds: Set<string>;
   /** Volumes and issues already looked up, checked before the source. */
   cache: VolumeCache;
+  /**
+   * Volumes these books' dates have already ruled out. When set, the adapter
+   * looks for another run with exactly the same title.
+   */
+  excludedSourceIds?: ReadonlySet<string>;
 }
 
 export interface SeriesAdapter {
