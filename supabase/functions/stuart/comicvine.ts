@@ -107,6 +107,28 @@ class BudgetExhausted extends StopRun {
   }
 }
 
+/** The first issue listed under each number. */
+function issuesByNumber(issues: readonly CachedIssue[]): Map<string, CachedIssue> {
+  const byNumber = new Map<string, CachedIssue>();
+  for (const issue of issues) {
+    const n = normalizeIssueNumber(issue.issueNumber);
+    if (n && !byNumber.has(n)) byNumber.set(n, issue);
+  }
+  return byNumber;
+}
+
+function latestIssueDate(issues: readonly CachedIssue[]): string | null {
+  return issues.reduce<string | null>((max, i) => {
+    const d = i.storeDate ?? i.coverDate;
+    return d && (!max || d > max) ? d : max;
+  }, null);
+}
+
+/** Whether a comic may be newer than a run's last known issue (true when either date is unknown). */
+function releasedAfter(book: GroupBook, lastIssueDate: string | null): boolean {
+  return !book.publishDate || !lastIssueDate || book.publishDate > lastIssueDate;
+}
+
 export class ComicVineAdapter implements SeriesAdapter {
   readonly name = 'comicvine';
   readonly source = 'comicvine';
@@ -246,16 +268,45 @@ export class ComicVineAdapter implements SeriesAdapter {
    * within about a quarter of the reading-list date (same year), keeping those
    * whose volume title matches. Catches runs that search ranks below its top 10
    * (e.g. Batman #109 in 2021, under dozens of older "Batman" volumes).
+   *
+   * Exact titles are tried in every window first. Loose title matches count
+   * only with `allowLoose`: when an exactly titled run fits the publisher and
+   * year but not the date, a similar name is a different series ("Star Wars"
+   * is not "Star Wars: Jedi Knights").
    */
   private async findVolumeByIssue(
     group: BookGroup,
-    probe: GroupBook
+    probe: GroupBook,
+    allowLoose: boolean
   ): Promise<{ volume: CvVolume | null; details: Record<string, unknown> }> {
     const number = this.filterValue(probe.number!);
     const title = searchTitle(group);
     const wantPublisher = group.alias?.publisher ?? group.publisher;
     const details: Record<string, unknown> = { issue_number: probe.number, publish_date: probe.publishDate, tries: [] };
     const tried = new Set<number>();
+    const looseIssues = new Map<number, CvIssue>();
+
+    const rank = (issues: CvIssue[]) =>
+      issues
+        .map((issue) => ({ issue, dates: compareDates(probe.publishDate, issue.store_date, issue.cover_date) }))
+        .filter((r) => r.dates.solid)
+        .sort((a, b) => a.dates.days! - b.dates.days!);
+    const describe = (ranked: ReturnType<typeof rank>) =>
+      ranked.map((r) => ({
+        volume_id: r.issue.volume!.id,
+        volume: r.issue.volume!.name,
+        release_date: r.dates.releaseDate,
+        days_apart: r.dates.days,
+      }));
+    const firstFitting = async (ranked: ReturnType<typeof rank>): Promise<CvVolume | null> => {
+      for (const { issue } of ranked) {
+        if (tried.has(issue.volume!.id) || tried.size >= 3) continue;
+        tried.add(issue.volume!.id);
+        const volume = await this.volumeById(String(issue.volume!.id));
+        if (volume && (!wantPublisher || publishersMatch(wantPublisher, volume.publisher?.name))) return volume;
+      }
+      return null;
+    };
 
     for (const days of ISSUE_LOOKUP_WINDOWS_DAYS) {
       const { start, end } = issueSearchWindow(probe.publishDate!, days);
@@ -280,27 +331,24 @@ export class ComicVineAdapter implements SeriesAdapter {
           if (found.length >= page.number_of_total_results) break;
         }
 
-        const exact = found.filter((i) => i.volume && normalizeTitle(i.volume.name) === normalizeTitle(title));
-        const titled = exact.length > 0 ? exact : found.filter((i) => i.volume && titleLooselyMatches(title, i.volume.name));
-        const ranked = titled
-          .map((issue) => ({ issue, dates: compareDates(probe.publishDate, issue.store_date, issue.cover_date) }))
-          .filter((r) => r.dates.solid)
-          .sort((a, b) => a.dates.days! - b.dates.days!);
-        attempt.matches = ranked.map((r) => ({
-          volume_id: r.issue.volume!.id,
-          volume: r.issue.volume!.name,
-          release_date: r.dates.releaseDate,
-          days_apart: r.dates.days,
-        }));
+        const exact = rank(found.filter((i) => i.volume && normalizeTitle(i.volume.name) === normalizeTitle(title)));
+        attempt.matches = describe(exact);
+        const volume = await firstFitting(exact);
+        if (volume) return { volume, details };
 
-        for (const { issue } of ranked) {
-          if (tried.has(issue.volume!.id) || tried.size >= 3) continue;
-          tried.add(issue.volume!.id);
-          const volume = await this.volumeById(String(issue.volume!.id));
-          if (volume && (!wantPublisher || publishersMatch(wantPublisher, volume.publisher?.name))) {
-            return { volume, details };
-          }
+        for (const issue of found) {
+          if (issue.volume && titleLooselyMatches(title, issue.volume.name)) looseIssues.set(issue.id, issue);
         }
+      }
+    }
+
+    const loose = rank([...looseIssues.values()].filter((i) => normalizeTitle(i.volume!.name) !== normalizeTitle(title)));
+    if (loose.length > 0) {
+      details.loose_matches = describe(loose);
+      details.loose_allowed = allowLoose;
+      if (allowLoose) {
+        const volume = await firstFitting(loose);
+        if (volume) return { volume, details };
       }
     }
     return { volume: null, details };
@@ -311,7 +359,8 @@ export class ComicVineAdapter implements SeriesAdapter {
     return response.status_code === 1 && response.results && !Array.isArray(response.results) ? response.results : null;
   }
 
-  private async allIssues(volumeId: string): Promise<CvIssue[]> {
+  /** Every issue in a volume, or null if any page fails: a partial list must not be stored as complete. */
+  private async allIssues(volumeId: string): Promise<CvIssue[] | null> {
     const issues: CvIssue[] = [];
     for (let offset = 0; ; offset += 100) {
       const page = await this.get<CvIssue[]>('issues', 'issues/', {
@@ -320,18 +369,20 @@ export class ComicVineAdapter implements SeriesAdapter {
         limit: '100',
         offset: String(offset),
       });
-      if (page.status_code !== 1) break;
+      if (page.status_code !== 1) return null;
       issues.push(...page.results);
       if (page.results.length < 100 || issues.length >= page.number_of_total_results) break;
     }
     return issues;
   }
 
-  private async storylinesFor(issueId: string, context: AdapterContext): Promise<StorylineInfo[]> {
+  /** An issue's story arcs, or null if ComicVine couldn't say. */
+  private async storylinesFor(issueId: string, context: AdapterContext): Promise<StorylineInfo[] | null> {
     const response = await this.get<{ story_arc_credits?: CvArcCredit[] }>('issue', `issue/4000-${issueId}/`, {
       field_list: 'id,story_arc_credits',
     });
-    const credits = response.status_code === 1 ? response.results.story_arc_credits ?? [] : [];
+    if (response.status_code !== 1) return null;
+    const credits = response.results.story_arc_credits ?? [];
 
     const arcs: StorylineInfo[] = [];
     for (const credit of credits) {
@@ -389,12 +440,14 @@ export class ComicVineAdapter implements SeriesAdapter {
    * Try the volumes Stuart already knows before searching ComicVine: same
    * title rules and ranking, verified against stored issue dates. A volume
    * whose issue list was never stored costs one issue lookup to verify, still
-   * cheaper than a search.
+   * cheaper than a search. Only exact titles count here: a loose match in the
+   * store says nothing about whether ComicVine has the exact title.
    */
   private async matchFromCache(group: BookGroup, context: AdapterContext): Promise<CachedVolume | null> {
     const probe = pickProbeBook(group);
     if (!probe) return null;
-    const { candidates } = filterCandidates(group, context.cache.volumes);
+    const { candidates, loose } = filterCandidates(group, context.cache.volumes);
+    if (loose) return null;
     const want = normalizeIssueNumber(probe.number);
 
     for (const candidate of candidates.slice(0, MAX_VERIFY_CANDIDATES)) {
@@ -405,13 +458,34 @@ export class ComicVineAdapter implements SeriesAdapter {
         const hit = stored.find((i) => normalizeIssueNumber(i.issueNumber) === want);
         if (hit) issue = { store_date: hit.storeDate, cover_date: hit.coverDate };
         // Not stored: only worth asking ComicVine if the run may have gone on since.
-        else if (cached.isOngoing !== false) issue = await this.issueDates(candidate.sourceId, probe.number!);
+        else if (cached.isOngoing !== false || releasedAfter(probe, cached.lastIssueDate)) issue = await this.issueDates(candidate.sourceId, probe.number!);
       } else {
         issue = await this.issueDates(candidate.sourceId, probe.number!);
       }
       if (issue && compareDates(probe.publishDate, issue.store_date, issue.cover_date).solid) return cached;
     }
     return null;
+  }
+
+  /**
+   * Whether a stored issue list should be fetched again before relying on it:
+   *  - a comic's number is missing, and the run may have gone on since;
+   *  - a comic's date disagrees with the stored one, which may be from before a delay;
+   *  - it would make a run that was ongoing look finished.
+   */
+  private storedListOutdated(group: BookGroup, stored: CachedIssue[], cached: CachedVolume | null): boolean {
+    const finished = cached?.isOngoing === false;
+    const last = latestIssueDate(stored) ?? cached?.lastIssueDate ?? null;
+    if (!finished && !isOngoing(last, this.today)) return true;
+
+    const byNumber = issuesByNumber(stored);
+    return group.books.some((book) => {
+      const n = normalizeIssueNumber(book.number);
+      if (!n) return false;
+      const issue = byNumber.get(n);
+      if (!issue) return !finished || releasedAfter(book, last);
+      return book.publishDate != null && !compareDates(book.publishDate, issue.storeDate, issue.coverDate).solid;
+    });
   }
 
   async resolve(group: BookGroup, context: AdapterContext): Promise<GroupResult> {
@@ -518,7 +592,8 @@ export class ComicVineAdapter implements SeriesAdapter {
 
       // Search didn't turn up the run: look the issue itself up by number and date.
       if (!chosen) {
-        const byIssue = await this.findVolumeByIssue(group, pickLookupBook(group) ?? probe);
+        const exactTitleFits = candidates.length > 0 && !loose;
+        const byIssue = await this.findVolumeByIssue(group, pickLookupBook(group) ?? probe, !exactTitleFits);
         if (!byIssue.volume) {
           return { ...failure, details: { ...(failure.details as object), issue_lookup: byIssue.details } };
         }
@@ -530,33 +605,33 @@ export class ComicVineAdapter implements SeriesAdapter {
 
     const volumeId = String(chosen.id);
 
-    // Issues: the stored list when it covers every comic here (or the run has
-    // ended, so a missing number really is missing); otherwise fetch it once.
-    let issueList: CachedIssue[] | null = await context.cache.issues(volumeId);
-    const wanted = group.books.map((b) => normalizeIssueNumber(b.number)).filter((n): n is string => n != null);
-    const storedNumbers = new Set((issueList ?? []).map((i) => normalizeIssueNumber(i.issueNumber)));
-    const complete = issueList != null && wanted.every((n) => storedNumbers.has(n));
-    const finished = cached?.isOngoing === false && cached.issuesSyncedAt != null;
+    // Issues: use the stored list unless there's a sign it's out of date.
+    const stored = await context.cache.issues(volumeId);
+    let issues = stored ?? [];
     let issuesFetched = false;
-    if ((issueList == null || (!complete && !finished)) && !this.issuesFetched.has(volumeId)) {
-      const fetched = this.toCachedIssues(await this.allIssues(volumeId));
-      this.issuesFetched.add(volumeId);
-      // Keep arcs already stored for issues we had.
-      const arcsById = new Map((issueList ?? []).map((i) => [i.sourceIssueId, i.storylines]));
-      issueList = fetched.map((i) => ({ ...i, storylines: arcsById.get(i.sourceIssueId) ?? null }));
-      issuesFetched = true;
+    if ((stored == null || this.storedListOutdated(group, stored, cached)) && !this.issuesFetched.has(volumeId)) {
+      const all = await this.allIssues(volumeId);
+      if (all) {
+        this.issuesFetched.add(volumeId);
+        // Keep arcs already stored for issues we had.
+        const arcsById = new Map((stored ?? []).map((i) => [i.sourceIssueId, i.storylines]));
+        issues = this.toCachedIssues(all).map((i) => ({ ...i, storylines: arcsById.get(i.sourceIssueId) ?? null }));
+        issuesFetched = true;
+      } else if (stored == null) {
+        return {
+          kind: 'failed',
+          code: 'issue_list_error',
+          message: `ComicVine didn't return the full issue list for ${chosen.name} (${chosen.start_year ?? '?'}).`,
+          details: { volume: { id: volumeId, name: chosen.name, url: chosen.site_detail_url } },
+        };
+      }
     }
-    const issues = issueList ?? [];
 
-    const byNumber = new Map<string, CachedIssue>();
-    for (const issue of issues) {
-      const n = normalizeIssueNumber(issue.issueNumber);
-      if (n && !byNumber.has(n)) byNumber.set(n, issue);
-    }
-    const lastIssueDate = issues.reduce<string | null>((max, i) => {
-      const d = i.storeDate ?? i.coverDate;
-      return d && (!max || d > max) ? d : max;
-    }, cached?.lastIssueDate ?? null);
+    const byNumber = issuesByNumber(issues);
+    const lastIssueDate = latestIssueDate(issues) ?? cached?.lastIssueDate ?? null;
+    let ongoing = isOngoing(lastIssueDate, this.today);
+    // Only a list fetched in this batch can show that a run has ended.
+    if (cached?.isOngoing && !ongoing && !this.issuesFetched.has(volumeId)) ongoing = true;
 
     const candidate = this.toCandidate(chosen);
     const volume: VolumeInfo = {
@@ -569,7 +644,7 @@ export class ComicVineAdapter implements SeriesAdapter {
       firstIssueNumber: candidate.firstIssueNumber ?? null,
       lastIssueNumber: candidate.lastIssueNumber ?? null,
       lastIssueDate,
-      isOngoing: isOngoing(lastIssueDate, this.today),
+      isOngoing: ongoing,
       siteUrl: candidate.siteUrl,
     };
     await context.cache.saveVolume(volume, { detailsSynced: detailsFetched, issues: issuesFetched ? issues : undefined });
@@ -606,11 +681,16 @@ export class ComicVineAdapter implements SeriesAdapter {
       }
 
       try {
-        let storylines = issue.storylines;
-        if (storylines == null) {
-          storylines = await this.storylinesFor(issue.sourceIssueId, context);
-          issue.storylines = storylines;
-          await context.cache.saveStorylines(volumeId, issue.sourceIssueId, storylines);
+        // Arcs are often added some time after an issue comes out, so an empty
+        // stored list is asked about again; each comic is normally scanned once.
+        let storylines = issue.storylines ?? [];
+        if (storylines.length === 0) {
+          const fetched = await this.storylinesFor(issue.sourceIssueId, context);
+          if (fetched) {
+            storylines = fetched;
+            issue.storylines = fetched;
+            await context.cache.saveStorylines(volumeId, issue.sourceIssueId, fetched);
+          }
         }
         matched.push({
           bookId: book.bookId,

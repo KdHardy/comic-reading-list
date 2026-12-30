@@ -437,3 +437,162 @@ describe('ComicVineAdapter with Stuart\'s stored volumes', () => {
     expect(cache.volumes.map((v) => v.sourceId).sort()).toEqual(['100', '200']);
   });
 });
+
+describe('ComicVineAdapter review fixes', () => {
+  const cvVolume = (id: number, name: string, year: string) => ({
+    id, name, start_year: year, publisher: { name: 'Marvel' }, count_of_issues: 12,
+    first_issue: { issue_number: '1' }, last_issue: { issue_number: '12' }, site_detail_url: `cv/${id}`,
+  });
+  const cachedVolume = (overrides: Record<string, unknown> = {}) => ({
+    sourceId: '1', name: 'Star Wars: Jedi Knights', startYear: 2025, publisher: 'Marvel', countOfIssues: 12, siteUrl: null,
+    firstIssueNumber: '1', lastIssueNumber: '12', lastIssueDate: '2026-11-04', isOngoing: true as boolean | null,
+    detailsSyncedAt: '2026-11-01T00:00:00Z', issuesSyncedAt: '2026-11-01T00:00:00Z', ...overrides,
+  });
+  const cachedIssue = (id: string, number: string, date: string, storylines: { sourceId: string; name: string }[] | null = [{ sourceId: '9', name: 'Arc' }]) =>
+    ({ sourceIssueId: id, issueNumber: number, storeDate: date, coverDate: null, storylines });
+  const cvIssue = (id: number, number: string, date: string) => ({ id, issue_number: number, store_date: date, cover_date: null });
+  const comic = (series: string, number: string, publishDate: string | null): BookGroup =>
+    ({ series, volume: null, publisher: 'Marvel', books: [{ bookId: 1, number, publishDate }] });
+  const context = (cache = new MemoryVolumeCache(), knownSourceId: string | null = null) =>
+    ({ knownSourceId, knownStorylineIds: new Set(['9']), cache });
+  const filterOf = (url: URL) => url.searchParams.get('filter') ?? '';
+
+  const jediIssue = { ...cvIssue(19, '9', '2025-11-19'), volume: { id: 1, name: 'Star Wars: Jedi Knights' } };
+  const lookupRoutes = (searchResult: unknown[]): Record<string, Route> => ({
+    'search/': () => searchResult,
+    'issues/': (url) => {
+      const filter = filterOf(url);
+      if (filter.startsWith('issue_number:9,store_date')) return [jediIssue];
+      if (filter === 'volume:1') return [jediIssue];
+      if (filter.startsWith('volume:2')) return [cvIssue(29, '9', '2026-01-14')];
+      return [];
+    },
+    'volume/4050-1/': () => cvVolume(1, 'Star Wars: Jedi Knights', '2025'),
+    'issue/': () => ({ story_arc_credits: [] }),
+  });
+
+  it('does not look up a similar title when the exact title fits but its date does not', async () => {
+    const { fetchFn } = fakeComicVine(lookupRoutes([cvVolume(2, 'Star Wars', '2025')]));
+    const result = await adapter(fetchFn).resolve(comic('Star Wars', '9', '2025-12-08'), context());
+    expect(result).toMatchObject({ kind: 'failed', code: 'no_date_match', details: { issue_lookup: { loose_allowed: false } } });
+  });
+
+  it('still looks up a similar title when exact titles are from another publisher', async () => {
+    const other = { ...cvVolume(2, 'Star Wars', '2025'), publisher: { name: 'Dark Horse Comics' } };
+    const { fetchFn } = fakeComicVine(lookupRoutes([other]));
+    const result = await adapter(fetchFn).resolve(comic('Star Wars', '9', '2025-12-08'), context());
+    expect(result).toMatchObject({ kind: 'matched', volume: { sourceId: '1' } });
+  });
+
+  it('prefers an exact title in a wider window over a closer similar one', async () => {
+    const routes = lookupRoutes([]);
+    routes['issues/'] = (url) => {
+      const filter = filterOf(url);
+      if (filter.startsWith('issue_number:9,store_date:2025-11')) return [jediIssue];
+      if (filter.startsWith('issue_number:9,store_date')) return [jediIssue, { ...cvIssue(29, '9', '2025-10-01'), volume: { id: 2, name: 'Star Wars' } }];
+      if (filter === 'volume:2') return [cvIssue(29, '9', '2025-10-01')];
+      return [];
+    };
+    routes['volume/4050-2/'] = () => cvVolume(2, 'Star Wars', '2025');
+    const { fetchFn } = fakeComicVine(routes);
+    const result = await adapter(fetchFn).resolve(comic('Star Wars', '9', '2025-12-08'), context());
+    expect(result).toMatchObject({ kind: 'matched', volume: { sourceId: '2' } });
+  });
+
+  it('searches for the exact title when the store only has a similar one', async () => {
+    const { fetchFn, calls } = fakeComicVine({
+      'search/': () => [cvVolume(2, 'Star Wars', '2025')],
+      'issues/': (url) => (filterOf(url).startsWith('volume:2') ? [cvIssue(29, '9', '2025-12-10')] : []),
+      'issue/': () => ({ story_arc_credits: [] }),
+    });
+    const cache = new MemoryVolumeCache([cachedVolume()], { '1': [cachedIssue('19', '9', '2025-11-19')] });
+    const result = await adapter(fetchFn).resolve(comic('Star Wars', '9', '2025-12-08'), context(cache));
+    expect(calls[0].pathname).toBe('/api/search/');
+    expect(result).toMatchObject({ kind: 'matched', volume: { sourceId: '2' } });
+  });
+
+  const batman = { name: 'Batman', lastIssueDate: '2026-07-01' };
+  const batmanIssues = [cachedIssue('11', '1', '2025-09-03'), cachedIssue('20', '10', '2026-07-01')];
+
+  it('refetches the issue list before calling an ongoing run finished', async () => {
+    const { fetchFn } = fakeComicVine({
+      'issues/': () => [cvIssue(11, '1', '2025-09-03'), cvIssue(20, '10', '2026-07-01'), cvIssue(24, '14', '2026-11-04')],
+    });
+    const cache = new MemoryVolumeCache([cachedVolume(batman)], { '1': batmanIssues });
+    const result = await adapter(fetchFn).resolve(comic('Batman', '1', '2025-09-03'), context(cache, '1'));
+    expect(result).toMatchObject({ kind: 'matched', volume: { isOngoing: true, lastIssueDate: '2026-11-04' } });
+  });
+
+  it('marks a run finished once a fresh list confirms it', async () => {
+    const { fetchFn } = fakeComicVine({ 'issues/': () => [cvIssue(11, '1', '2025-09-03'), cvIssue(20, '10', '2026-07-01')] });
+    const cache = new MemoryVolumeCache([cachedVolume(batman)], { '1': batmanIssues });
+    const result = await adapter(fetchFn).resolve(comic('Batman', '1', '2025-09-03'), context(cache, '1'));
+    expect(result).toMatchObject({ kind: 'matched', volume: { isOngoing: false } });
+  });
+
+  it('refetches a finished run for a newer comic, but not for an older missing number', async () => {
+    const routes: Record<string, Route> = {
+      'issues/': () => [cvIssue(11, '1', '2025-09-03'), cvIssue(20, '10', '2026-07-01'), cvIssue(24, '14', '2026-11-04')],
+      'issue/': () => ({ story_arc_credits: [] }),
+    };
+    const finished = () => new MemoryVolumeCache([cachedVolume({ ...batman, isOngoing: false })], { '1': batmanIssues });
+
+    const newer = fakeComicVine(routes);
+    const result = await adapter(newer.fetchFn).resolve(comic('Batman', '14', '2026-11-04'), context(finished(), '1'));
+    expect(result).toMatchObject({ kind: 'matched', volume: { isOngoing: true }, issues: [{ sourceIssueId: '24' }] });
+
+    const older = fakeComicVine(routes);
+    await adapter(older.fetchFn).resolve(comic('Batman', '5', '2026-01-07'), context(finished(), '1'));
+    expect(older.calls).toEqual([]);
+  });
+
+  const failingPageTwo = (): Record<string, Route> => ({
+    'volume/4050-1/': () => cvVolume(1, 'Batman', '2016'),
+    'issues/': (url) =>
+      url.searchParams.get('offset') === '100'
+        ? { status_code: 103, error: 'error', number_of_total_results: 0, results: [] }
+        : {
+            status_code: 1, error: 'OK', number_of_total_results: 150,
+            results: Array.from({ length: 100 }, (_, i) => cvIssue(i + 1, String(i + 1), '2016-06-01')),
+          },
+  });
+
+  it('stores nothing when part of an issue list fails', async () => {
+    const { fetchFn } = fakeComicVine(failingPageTwo());
+    const cache = new MemoryVolumeCache();
+    const result = await adapter(fetchFn).resolve(comic('Batman', '140', '2026-11-04'), context(cache, '1'));
+    expect(result).toMatchObject({ kind: 'failed', code: 'issue_list_error' });
+    expect(cache.saved).toEqual([]);
+  });
+
+  it('keeps the stored list and ongoing state when a refetch fails', async () => {
+    const { fetchFn } = fakeComicVine(failingPageTwo());
+    const cache = new MemoryVolumeCache([cachedVolume(batman)], { '1': batmanIssues });
+    const result = await adapter(fetchFn).resolve(comic('Batman', '1', '2025-09-03'), context(cache, '1'));
+    expect(result).toMatchObject({ kind: 'matched', volume: { isOngoing: true }, issues: [{ sourceIssueId: '11' }] });
+    expect(await cache.issues('1')).toHaveLength(2);
+  });
+
+  it('refetches release dates when a comic disagrees with the stored one', async () => {
+    const { fetchFn } = fakeComicVine({ 'issues/': () => [cvIssue(20, '10', '2027-02-10')] });
+    const cache = new MemoryVolumeCache(
+      [cachedVolume({ ...batman, lastIssueDate: '2026-11-18' })],
+      { '1': [cachedIssue('20', '10', '2026-11-18')] }
+    );
+    const result = await adapter(fetchFn).resolve(comic('Batman', '10', '2027-02-10'), context(cache, '1'));
+    expect(result).toMatchObject({ kind: 'matched', bookFailures: [], issues: [{ sourceIssueId: '20' }], volume: { lastIssueDate: '2027-02-10' } });
+  });
+
+  it('asks again for story arcs when none were stored, and does not store a failed answer', async () => {
+    const cacheWith = (arcs: [] | null) =>
+      new MemoryVolumeCache([cachedVolume({ ...batman, isOngoing: false })], { '1': [cachedIssue('20', '10', '2026-07-01', arcs)] });
+    const found = fakeComicVine({ 'issue/': () => ({ story_arc_credits: [{ id: 9, name: 'Arc' }] }) });
+    const result = await adapter(found.fetchFn).resolve(comic('Batman', '10', '2026-07-01'), context(cacheWith([]), '1'));
+    expect(result).toMatchObject({ kind: 'matched', issues: [{ storylines: [{ name: 'Arc' }] }] });
+
+    const failing = fakeComicVine({ 'issue/': () => ({ status_code: 101, error: 'Object Not Found', number_of_total_results: 0, results: [] }) });
+    const cache = cacheWith(null);
+    await adapter(failing.fetchFn).resolve(comic('Batman', '10', '2026-07-01'), context(cache, '1'));
+    expect((await cache.issues('1'))![0].storylines).toBeNull();
+  });
+});

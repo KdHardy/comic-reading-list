@@ -51,11 +51,13 @@ as-is and moved back two months (publishers differ), and the closer one counts.
 **Stuart's own store comes first.** Every volume it has looked up is kept in
 `series_volume` (with its first/last issue numbers), and its issues in
 `series_volume_issue` (number, store and cover date, and story arcs once
-fetched). Volume details and issue dates almost never change, so a comic that
-fits a stored volume is matched without calling ComicVine. ComicVine is only
-asked when no stored volume fits, when an ongoing run needs an issue number it
-doesn't have yet (one refresh of its issue list), for a matched issue's story
-arcs the first time, and to refresh an ongoing run's details every 30 days
+fetched). A comic whose exact title and date fit a stored volume is matched
+without searching ComicVine; similar titles always go through a search first.
+A volume's issue list is fetched again when it lacks a comic that could be newer
+than it, when a comic's date disagrees with it (issues get delayed), or before
+marking an ongoing run as finished. If ComicVine returns only part of a list,
+nothing is stored. Story arcs are looked up until an issue has some, and an
+ongoing run's details are refreshed every 30 days
 (finished runs never). Batches record matches made from the store as
 `cache_hits` in `stuart_run.requests`.
 
@@ -87,7 +89,9 @@ For each group of pending books with the same series/volume/publisher text:
    failure rather than attached.
 5. If search didn't turn up the run, **look the issue up directly**: every issue
    with that number released within a month (then a quarter) of the comic's
-   date, in the same year, keeping those whose volume title matches. Uses the
+   date, in the same year, keeping those whose volume title matches. A similar
+   title counts only when no run with the exact title fits the comic's publisher
+   and year ("Star Wars" isn't "Star Wars: Jedi Knights"). Uses the
    group's highest-numbered dated comic, which has the fewest namesakes.
 6. A series whose comics have **no publish dates** can't be confirmed and is
    recorded as `no_date` for review. Nothing uncertain is guessed.
