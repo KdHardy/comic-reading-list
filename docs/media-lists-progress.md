@@ -3,7 +3,7 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 0. **Next:** answer Q1 to Q3 in the spec, then settle PR 21.
+**Now:** Phase 0. **Next:** settle PR 21, then start Phase 1.
 
 | Phase | Status |
 | --- | --- |
@@ -12,42 +12,50 @@ same pull request as the work: tick the task, and log any decision that changes 
 | 2. Books | Not started |
 | 3. Games | Not started |
 | 4. Mixed lists | Not started |
-| 5. Movies and music | Not started |
-| 6. Extras | Not started |
+| 5. Web pages and YouTube | Not started |
+| 6. Movies and TV | Not started |
+| 7. Music and podcasts | Not started |
+| 8. Extras | Not started |
 
 ## Phase 0: Groundwork
 
 - [x] Review the current app and production schema
 - [x] Draft the spec
 - [x] Try the search providers: Open Library and MusicBrainz work; the others need keys
-- [ ] Answer Q1 to Q3 (they shape the Phase 1 tables)
+- [x] Answer Q1 to Q3 (they shape the Phase 1 tables)
 - [ ] Merge or close [PR 21](https://github.com/KdHardy/comic-reading-list/pull/21), whose migrations are already live
 - [ ] Capture production's real schema as a test fixture
 
 ## Phase 1: Foundation
 
-- [ ] Migration 0016: `media_item`, detail tables, `list_type`, `is_ranked`, item entries, typed locations, item notes
+- [ ] Migration 0016: `media_item`, `item_identifier`, `list_type`, `is_ranked`, item entries, typed locations, item notes
 - [ ] RPCs: create typed list, change type, add/update item, status, location, notes
+- [ ] Duplicate matching and link cleaning (spec 4.6)
 - [ ] Revert handles items; `add_book_to_list` checks list type
 - [ ] Migration tests: production constraint names, list-type rules, reorder/delete/revert with items
 - [ ] `ListItem` shape, type registry, and `ItemRow` split out of `BookRow`
 - [ ] Web and offline cache read `list_type`; location menus filter by type
-- [ ] Extension lists only comic and mixed lists
+- [ ] Extension offers only comic and mixed lists for comics
 - [ ] Check: comic lists, Pull List, Stuart and extension behave as before
 
 ## Phase 2: Books
 
+- [ ] `prose_book` table
 - [ ] Confirm Open Library cover links display in the app
 - [ ] `media-search` Edge Function with a book adapter and rate cap
 - [ ] New-list form with type; list picker grouped by type; `#/list/<id>` URLs
 - [ ] Search-and-add and manual entry
 - [ ] Book rows: author, year, location, status
+- [ ] Extension: `mediaType` on captured items, type menu, typed list picker, neutral wording
+- [ ] Extension: Amazon adapter tells comics from books; tested on saved pages of both
+- [ ] Check: the same book added from Amazon and from search gives one item
 - [ ] Check: build the "Books from 2026" list for real
 
 ## Phase 3: Games
 
 - [ ] Confirm IGDB terms for personal use; get Twitch credentials
-- [ ] Game adapter
+- [ ] `game` table and search adapter
+- [ ] Extension: Steam adapter
 - [ ] Status menu and progress on rows
 - [ ] Ranked lists show positions
 - [ ] Check: build the "Top games of all time" list for real
@@ -60,18 +68,35 @@ same pull request as the work: tick the task, and log any decision that changes 
 - [ ] Change a list's type
 - [ ] Check: build a "Best of 2026" list with at least three types
 
-## Phase 5: Movies and music
+## Phase 5: Web pages and YouTube
 
+- [ ] Settle Q8 (who can read saved pages)
+- [ ] `web_page` and `youtube_video` tables
+- [ ] Paste a link in the web app, with the link guards in spec section 6
+- [ ] Extension: add any page, using the `scripting` permission
+- [ ] Extension: YouTube videos and playlists
+
+## Phase 6: Movies and TV
+
+- [ ] Settle Q11 (show, season or episode)
 - [ ] Confirm TMDB terms; get a key; add attribution
-- [ ] Movie adapter and rows
-- [ ] Music adapter (MusicBrainz, Cover Art Archive) with retry, and singles searched before recordings
-- [ ] Rows for albums and songs
+- [ ] `movie` and `tv_show` tables, search adapter and rows
+- [ ] Extension: IMDb adapter
 
-## Phase 6: Extras
+## Phase 7: Music and podcasts
+
+- [ ] `music` and `podcast` tables
+- [ ] Music search (MusicBrainz, Cover Art Archive) with retry, and singles searched before recordings
+- [ ] Podcast search (check iTunes Search for shows and episodes first)
+- [ ] Rows for albums, songs, podcasts and episodes
+- [ ] Extension: Apple Music and Apple Podcasts adapters
+
+## Phase 8: Extras
 
 - [ ] Paste-a-list import
 - [ ] Stats across media types
-- [ ] Extension adapters for non-comic sites
+- [ ] More extension sites (spec 7.1)
+- [ ] Merge duplicate items
 - [ ] Yearly list helpers (Q5)
 
 ## Decision log
@@ -81,8 +106,13 @@ same pull request as the work: tick the task, and log any decision that changes 
 | Date | Decision | Status |
 | --- | --- | --- |
 | 2026-12-30 | Extend this repo and app rather than start a new one | From the request |
-| 2026-12-30 | Five types: comics, books, movies, music, games; lists are single-type or mixed | From the request |
-| 2026-12-30 | One Supabase project, with separate tables per type | Proposed |
+| 2026-12-30 | Lists are single-type or mixed | From the request |
+| 2026-12-30 | Nine types: comics, books, movies, TV, music, games, podcasts, YouTube videos, web pages (Q3; replaces the first five) | Confirmed |
+| 2026-12-30 | Re-reads and replays aren't tracked (Q2) | Confirmed |
+| 2026-12-30 | The extension can add the new types too, including books from Amazon and albums or songs from Apple Music | Confirmed |
+| 2026-12-30 | One Supabase project, with separate tables per type (Q1) | Confirmed |
 | 2026-12-30 | Comics stay in `book`; new types share `media_item` | Proposed |
 | 2026-12-30 | Link to covers for new types instead of storing them | Proposed |
-| 2026-12-30 | Build order: books, games, mixed, then movies and music | Proposed |
+| 2026-12-30 | An item can hold several identifiers, so web search and the extension don't create duplicates | Proposed |
+| 2026-12-30 | Web pages are saved as links, not copies | Proposed |
+| 2026-12-30 | Build order: books, games, mixed, web pages and YouTube, movies and TV, music and podcasts | Proposed |

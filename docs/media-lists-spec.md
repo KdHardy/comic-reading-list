@@ -1,9 +1,9 @@
 # Media Lists: spec
 
-Extends Comic Reading List from comics to **books, movies, music and games**, with lists that hold
-one type or a mix.
+Extends Comic Reading List from comics to **books, movies, TV, music, games, podcasts, YouTube videos
+and web pages**, with lists that hold one type or a mix.
 
-- **Status:** draft v0.1 (2026-12-30). Nothing here is built yet.
+- **Status:** draft v0.2 (2026-12-30). Nothing here is built yet.
 - **Progress and decision log:** [media-lists-progress.md](./media-lists-progress.md)
 - **Current app:** [comiclist-page.md](./comiclist-page.md), [pull-list-page.md](./pull-list-page.md)
 
@@ -12,15 +12,16 @@ Items marked **(proposed)** are recommendations that haven't been confirmed. Ope
 
 ## 1. Goals
 
-1. Track five media types: comics, books (novels and nonfiction), movies, music (albums or songs),
-   and computer/video games.
+1. Track nine media types: comics, books (novels and nonfiction), movies, TV shows, music (albums or
+   songs), computer/video games, podcasts (shows or episodes), YouTube videos, and web pages.
 2. Give each type its own catalog, with fields that suit it, as comics have today.
 3. Support **single-type lists** and **mixed lists**, and make it easy to move between them.
 4. Reuse the existing list features: ordering, dividers, notes, hide-completed, revert, offline cache.
-5. Keep every existing comic list, the Pull List, Stuart and the browser extension working throughout.
+5. Add items of any type from the browser extension, as well as from the web app.
+6. Keep every existing comic list, the Pull List, Stuart and the browser extension working throughout.
 
 **Not in scope for now:** multiple users or sharing, recommendations, playing or streaming media,
-TV shows and podcasts (see Q3), and replacing the shared write secret (CL-1).
+saving copies of web pages, tracking re-reads or replays, and replacing the shared write secret (CL-1).
 
 ## 2. Example lists the design must support
 
@@ -28,7 +29,7 @@ TV shows and podcasts (see Q3), and replacing the shared write secret (CL-1).
 | --- | --- | --- |
 | Books I'd like to read from 2026 | Books | Where I'll read or listen to each: Kindle, Audible, hardback, paperback |
 | Top games of all time | Games | Ranked order; whether I've finished each game, or how far I've gotten |
-| Best of 2026 | Mixed | Comics, books, movies, music and games together, in one order |
+| Best of 2026 | Mixed | Any of the nine types together, in one order |
 
 Existing comic lists become single-type comic lists and otherwise look and behave as they do now.
 
@@ -44,60 +45,69 @@ Stuart and the Pull List, so it stays, and new code avoids the ambiguity:
 | Item | Anything that can be on a list, comics included | either of the above |
 | Entry | One row of a list: an item or a divider | `list_entry` |
 
-## 4. Data model (proposed)
+## 4. Data model
 
-"Its own database" is implemented as its own **tables** in the existing Supabase project, not a
-separate Supabase project. Mixed lists need to join across types, and the database can only enforce
-those links within one project.
+Each type gets its own **tables** in the existing Supabase project (confirmed). Mixed lists need
+to join across types, and the database can only enforce those links within one project.
 
 ```mermaid
 erDiagram
     reading_list ||--o{ list_entry : contains
     book |o--o{ list_entry : "comic"
-    media_item |o--o{ list_entry : "book, movie, music, game"
-    media_item ||--o| prose_book : details
-    media_item ||--o| movie : details
-    media_item ||--o| music : details
-    media_item ||--o| game : details
+    media_item |o--o{ list_entry : "every other type"
+    media_item ||--o| detail_table : "one per type"
+    media_item ||--o{ item_identifier : "known as"
     book ||--o{ note : has
     media_item ||--o{ note : has
     location ||--o{ media_item : "where"
 ```
 
-### 4.1 `media_item`: what the four new types share
+### 4.1 `media_item`: what the eight new types share
 
 | Column | Notes |
 | --- | --- |
 | `item_id` | Primary key |
-| `media_type` | `book`, `movie`, `music`, `game` |
+| `media_type` | `book`, `movie`, `tv`, `music`, `game`, `podcast`, `youtube`, `web_page` |
 | `title` | Required |
+| `creator` | Author, director, artist, developer, podcast host, channel or site. Used for the row subtitle and for spotting duplicates |
+| `url` | Page to open the item. Required for web pages and YouTube videos |
 | `release_date`, `release_year` | Year alone is common; the date is filled when known |
-| `cover_url` | Link to the provider's image (see 4.6) |
+| `cover_url` | Link to the provider's image (see 4.7) |
 | `status` | `not_started`, `in_progress`, `completed`, `abandoned` |
 | `progress_percent`, `progress_note` | Both optional, e.g. 40 and "Act 2" |
 | `completed_date` | Set and cleared with `completed` status, as for comics |
 | `location1_id`, `location2_id` | Where to read, watch, listen or play |
-| `source`, `source_id`, `source_url` | Provider match; unique per `(media_type, source, source_id)` when set |
 | `created_at` | |
 
 ### 4.2 Detail tables: what differs
 
-Each has `item_id` as both primary key and foreign key.
+Each has `item_id` as both primary key and foreign key. Each table is added in the phase that
+introduces its type, so its fields can be settled with real data.
 
-| Table | Fields |
-| --- | --- |
-| `prose_book` | authors, publisher, series name and number, page count, ISBN, fiction/nonfiction |
-| `movie` | director, runtime |
-| `music` | kind (`album` or `song`), artist, album title (for songs), track count or duration |
-| `game` | developer, publisher, release platforms, platform I'm playing on |
+| Type | Table | One item is | Fields |
+| --- | --- | --- | --- |
+| Books | `prose_book` | A book, any edition | publisher, series name and number, page count, fiction/nonfiction |
+| Movies | `movie` | A movie | runtime |
+| TV | `tv_show` | A show or one season (proposed, Q11) | kind, season number, season and episode counts, network, still airing |
+| Music | `music` | An album or a song | kind, album title (for songs), track count, duration |
+| Games | `game` | A game | publisher, release platforms, platform I'm playing on |
+| Podcasts | `podcast` | A podcast or one episode | kind, podcast name (for episodes), duration, feed URL |
+| YouTube | `youtube_video` | One video | video ID, duration |
+| Web pages | `web_page` | One page | site name, description |
 
 A check on `media_type` (composite foreign key) stops, say, a movie from getting a `game` row.
 
-### 4.3 Changes to existing tables
+### 4.3 `item_identifier`: recognizing the same item
+
+The same book can arrive from Amazon (ASIN) and from an Open Library search (work ID). To avoid two
+copies, an item can hold several identifiers: `item_id`, `media_type`, `source`, `source_id`, unique
+per `(media_type, source, source_id)`. Section 4.6 has the matching rules.
+
+### 4.4 Changes to existing tables
 
 | Table | Change |
 | --- | --- |
-| `reading_list` | Add `list_type`: `comic`, `book`, `movie`, `music`, `game`, `mixed`. **Default `comic`**, which labels existing lists correctly and keeps the current create RPC working |
+| `reading_list` | Add `list_type`: `comic`, the eight types above, or `mixed`. **Default `comic`**, which labels existing lists correctly and keeps the current create RPC working |
 | `reading_list` | Add `is_ranked` (show position numbers) |
 | `list_entry` | Add `item_id` and entry type `item`. An entry has exactly one of: comic, item, divider. An item appears at most once per list |
 | `location` | Add `media_type` (default `comic`); names become unique per type, so Hoopla can serve both comics and audiobooks |
@@ -111,18 +121,21 @@ Starting locations for the new types (proposed):
 | Movies | Netflix, Disney+, Max, Prime Video, Apple TV, Disc, Theater |
 | Music | Spotify, Apple Music, Vinyl, CD |
 | Games | Steam, PlayStation, Xbox, Switch, PC (other) |
+| TV | Same as movies, without Theater |
+| Podcasts | Apple Podcasts, Spotify, Overcast |
+| YouTube, web pages | None; the link is the location |
 
-### 4.4 Why comics stay in `book`
+### 4.5 Why comics stay in `book`
 
 | Option | For | Against |
 | --- | --- | --- |
 | **A. Leave comics alone; new types share `media_item`** (proposed) | No live data moves. Extension, Stuart and Pull List are untouched. | Writes for completed, location and notes have a comic path and an item path |
 | B. Move comics into `media_item` too | One path for everything | Rewrites about 1,400 live comics, plus every function, trigger and client that touches them, before anything new ships |
-| C. Five unrelated tables | Simple to picture | Repeats status, notes, locations and covers four more times |
+| C. Nine unrelated tables | Simple to picture | Repeats status, notes, locations and covers eight more times |
 
 With A, the web app hides the split behind one `ListItem` shape (section 5.1). B stays possible later.
 
-### 4.5 Rules
+### 4.6 Rules
 
 - **Completion belongs to the item, not the list**, as with comics today: finish a game once and it
   shows finished on every list.
@@ -130,17 +143,22 @@ With A, the web app hides the split behind one `ListItem` shape (section 5.1). B
   `add_book_to_list`, so the extension can't put a comic on a games list.
 - **Changing type:** a single-type list can always become mixed. A mixed list can become
   single-type only if every item already matches.
-- **Duplicates:** adding an item that matches an existing `source` and `source_id` reuses it. For
-  manual entries, the app shows items with a similar title before creating a new one.
+- **Duplicates:** when adding, look for (1) a shared identifier, then (2) the same type, title and
+  creator, ignoring case and punctuation, with no conflicting year. A match is reused and learns any
+  new identifiers. Anything less certain creates a new item. The web app also shows similar titles
+  before adding, and a merge tool can come later.
+- **Links** are cleaned before matching: tracking parameters such as `utm_*` are dropped, and
+  YouTube URLs are reduced to the video ID.
+- **Re-reads and replays aren't tracked** (confirmed): one completion per item.
 - **Writes** go only through secret-checked RPCs, and direct writes stay blocked by RLS.
 
-### 4.6 Covers
+### 4.7 Covers
 
 Comic covers are stored in the database: 771 of them take 95 MB of the 116 MB total. The new types
-store a **link only**, because their providers offer stable image URLs meant for display. New covers
-therefore won't show offline.
+store a **link only**. New covers therefore won't show offline, and a link can break if the site
+moves the image, most likely for web pages. A placeholder with the type's icon covers both cases.
 
-### 4.7 Write functions
+### 4.8 Write functions
 
 | Function | Status |
 | --- | --- |
@@ -156,8 +174,8 @@ therefore won't show offline.
 
 `ListItem` is the common shape rows render: type, id, title, subtitle, cover, status, progress,
 locations and notes. A small registry holds what differs by type: label, icon, subtitle format,
-location choices and wording ("Read", "Watched", "Listened", "Played"). Adding a type later means a
-detail table, a registry entry and a search provider.
+location choices and wording ("Read", "Watched", "Listened", "Played"). Adding a type
+later means a detail table, a registry entry, and a search provider or extension adapter.
 
 ### 5.2 Reuse
 
@@ -173,7 +191,7 @@ detail table, a registry entry and a search provider.
 
 ### 5.3 Moving between lists
 
-- List picker grouped by type (Comics, Books, Movies, Music, Games, Mixed), with type icons.
+- List picker grouped by type (Mixed first, then each type that has lists), with type icons.
 - New list form: name, type, ranked or not.
 - Each list gets a URL (`#/list/<id>`), so back, refresh and bookmarks work. `#/` keeps opening the
   last list used.
@@ -181,19 +199,22 @@ detail table, a registry entry and a search provider.
 
 ### 5.4 Adding items
 
-The extension is the only way to add comics today, and it covers comic sites only. The new types need:
+The extension is the only way to add comics today. The new types can be added from the extension
+([section 7](#7-browser-extension)) or in the web app, which also works on a phone:
 
 1. **Search and add in the web app:** pick a type (preset on single-type lists), search by title,
    choose a result, and it's added with cover and details filled in.
 2. **Manual entry**, for anything search doesn't find.
-3. **From the catalog:** add something already tracked. On mixed lists this includes comics.
-4. **Paste a list** (later): one title per line, matched and reviewed before adding. Useful for
+3. **Paste a link** for a web page, YouTube video or podcast episode; the details are looked up.
+4. **From the catalog:** add something already tracked. On mixed lists this includes comics.
+5. **Paste a list** (later): one title per line, matched and reviewed before adding. Useful for
    published "top 100" lists.
 
 ### 5.5 Status and progress
 
 - The checkbox stays and means "completed" for every type.
-- Items also get a status menu and an optional progress field (percent and/or short note).
+- Items also get a status menu and an optional progress field: a percent and/or a
+  short note such as "Act 2" or "S2 E4".
 - Hide-completed hides `completed` and `abandoned` items (proposed).
 
 ## 6. Search providers
@@ -205,9 +226,12 @@ provider and checks the app's write secret.
 | Type | Proposed | Key | Fallback |
 | --- | --- | --- | --- |
 | Books | Open Library | None | Google Books |
-| Movies | TMDB | API key | Manual |
-| Music | MusicBrainz + Cover Art Archive | None | Manual |
+| Movies, TV | TMDB | API key | Manual |
+| Music | MusicBrainz + Cover Art Archive | None | iTunes Search |
 | Games | IGDB | Twitch client ID and secret | RAWG |
+| Podcasts | iTunes Search | None | Manual |
+| YouTube | Paste a link (YouTube oEmbed, no search) | None | YouTube Data API, which adds duration and search but needs a key |
+| Web pages | Paste a link (read the page's own title, image and description) | None | Manual |
 
 Checked on 2026-12-30:
 
@@ -217,7 +241,7 @@ Checked on 2026-12-30:
 | MusicBrainz | **Works, with care.** Two early requests got "server busy" (503); spaced-out retries succeeded, so the adapter needs retry with a delay |
 | TMDB, IGDB, RAWG | Reachable, but each needs a key. Results not checked yet |
 | Google Books | Refused a keyless request (429). Would need a key |
-| Cover image hosts | Not checked |
+| iTunes Search, YouTube oEmbed, cover image hosts | Not checked |
 
 **Songs need special handling.** Searching for "Billie Jean" by Michael Jackson returned 156
 recordings: live versions, reissues and undated duplicates. Searching MusicBrainz *singles* instead
@@ -232,11 +256,54 @@ Limits and terms:
 - Reported by web search, not yet confirmed at the source: TMDB requires attribution, a written
   agreement for commercial use, and JustWatch credit for "where to watch" data. IGDB signs in
   through Twitch and is commonly cited at 4 requests/second; its personal-use terms need checking.
+  Apple documents about 20 iTunes Search calls/minute, though developers report refusals below that.
+
+**Fetching pasted links needs guarding.** The app's write secret is visible in the browser, so the
+function must not become an open relay. It accepts only public `https` addresses (checked again after
+each redirect), limits size and time, and returns only the extracted fields, never the page itself.
 
 ## 7. Browser extension
 
-No change is needed for the first release beyond listing only comic and mixed lists. Later, adapters
-for sites such as Goodreads, Letterboxd or Steam could use the same capture flow.
+The extension becomes a way to add **any** type, from the page you're on. The capture flow stays the
+same: click **Add from Page**, click the item, review the queue, submit.
+
+### 7.1 Sites
+
+| Type | First site | Later |
+| --- | --- | --- |
+| Books | Amazon (print, Kindle and Audible editions) | Goodreads, Audible |
+| Games | Steam | PlayStation, Xbox and Nintendo stores |
+| Web pages | Any page | |
+| YouTube | Video pages, and playlists as lists of videos | |
+| Movies, TV | IMDb | Letterboxd, Netflix |
+| Music | Apple Music album and song pages | Spotify, Bandcamp |
+| Podcasts | Apple Podcasts show and episode pages | Spotify |
+
+All comic sites keep working as they do now. Site choices beyond Amazon and Apple Music are proposed.
+
+### 7.2 What has to change
+
+| Today | Change |
+| --- | --- |
+| Adapters return comic fields only | Each captured item carries a `mediaType` and matching fields. Missing means `comic`, so existing adapters and queued items keep working |
+| **The Amazon adapter treats every product page as a comic**, so a novel would be saved as one | Tell them apart from the page: an issue number like `(2019-2021) #31` or a comics category means comic; other books are prose |
+| Everything submits through `add_book_to_list` | Comics still do; other types use `add_item_to_list` |
+| The popup shows series and issue number | Show type icon, title and creator, with a **type menu** to correct a wrong guess, such as a graphic novel |
+| The list picker shows every list | Disable lists that can't take what's queued. New lists created here get a type, preset from the queue |
+| Adapters load only on listed sites | For any other page, inject a general web page reader when the button is clicked. This needs the `scripting` permission, but not standing access to every site |
+| Text says "comic" throughout | Neutral wording and a new extension name |
+
+### 7.3 Reading pages
+
+- Prefer the structured data many sites publish for search engines and link previews (JSON-LD, Open
+  Graph) over page layout, which changes more often. Which sites provide it needs checking live.
+- Apple Music and YouTube change pages without a full reload, so adapters must read the page at
+  click time and confirm the data matches the current URL.
+- If a site has its own adapter but the page isn't recognized, offer to add it as a web page.
+- Save sample pages for each adapter and test against them, as `test-locg-adapter.mjs` does.
+
+The extension runs on desktop Edge and Firefox only. On a phone, use the web app's search or paste a
+link.
 
 ## 8. Phases
 
@@ -245,15 +312,18 @@ Each phase ships on its own and leaves production working.
 | Phase | Outcome |
 | --- | --- |
 | 0. Groundwork | Spec agreed, PR 21 settled, repo and production schema reconciled |
-| 1. Foundation | Typed lists and new tables exist; the app looks the same |
-| 2. Books | The "Books from 2026" list works end to end, including search |
-| 3. Games | The "Top games" list works, with ranking and progress |
+| 1. Foundation | Typed lists and shared tables exist; the app looks the same |
+| 2. Books | The "Books from 2026" list works end to end: web search, and the extension on Amazon |
+| 3. Games | The "Top games" list works, with ranking and progress; extension on Steam |
 | 4. Mixed lists | The "Best of 2026" list works, comics included |
-| 5. Movies and music | All five types supported |
-| 6. Extras | Paste import, stats across types, extension adapters |
+| 5. Web pages and YouTube | Add any page or video from the extension or a pasted link |
+| 6. Movies and TV | Search, and extension on IMDb |
+| 7. Music and podcasts | Search, and extension on Apple Music and Apple Podcasts |
+| 8. Extras | Paste-a-list import, stats across types, more sites |
 
-Books come first because they're closest to comics. Games come second because they exercise progress
-and ranking. Mixed lists follow once two new types prove the shared design.
+Books come first because they're closest to comics, and they carry the extension's shared
+multi-type work. Games exercise progress and ranking. Mixed lists follow once two new types prove the
+design. Web pages and YouTube are next because they need no keys or search.
 
 ## 9. Risks and rollout
 
@@ -263,26 +333,26 @@ and ranking. Mixed lists follow once two new types prove the shared design.
 | **Constraint names differ.** Production has `list_entry_shape`; the repo's 0010 creates `list_entry_shape_check` | Drop both names in the migration, and test against a copy of production's real schema. Otherwise tests pass and every item insert fails live |
 | **The current web build can't display item entries**; it assumes anything that isn't a divider is a comic | Order: migrate, deploy the web app, then add the first item |
 | **Old open tabs** | The old revert ignores item entries. Test that it leaves them intact |
-| **Write secret is visible in the browser (CL-1)** | Already true today. It would now also allow use of the search keys, so `media-search` needs a rate cap |
-| **Lists are publicly readable** through the API key in the site | Already true for comics; now covers all media. See Q8 |
+| **Write secret is visible in the browser (CL-1)** | Already true today. It would now also allow use of the search keys, so `media-search` needs a rate cap and the link guards in section 6 |
+| **Lists are publicly readable** through the API key in the site | Already true for comics. Saved web pages can reveal more than comics do, such as private document links. See Q8 |
+| **Site layouts change** and break extension adapters | Prefer structured data; test against saved pages; web search and manual entry remain as fallbacks |
 
 Database changes are additive, so the previous web version can be restored without undoing them, as
 long as no item entries exist yet.
 
 ## 10. Open questions
 
-Each has a default, so work can start without an answer. Q1 to Q3 are the most useful to settle
-first, because they shape the Phase 1 tables.
+Settled questions are in the [decision log](./media-lists-progress.md#decision-log). Each open one
+has a default, so work can start without an answer. None blocks Phase 1, but **Q8 should be settled
+before Phase 5**, when web pages arrive.
 
 | # | Question | Default |
 | --- | --- | --- |
-| Q1 | Is "own database" satisfied by separate tables in one Supabase project? | Yes |
-| Q2 | Should re-reads and replays be tracked separately, or is one completion per item enough? | One per item, as for comics |
-| Q3 | Should TV shows be a type too? | Not now; the design allows adding one |
 | Q4 | "A way to move between them": moving between lists, or moving items from list to list? | Both (5.3) |
 | Q5 | Should a "Best of the Year" list have a year, and suggest things finished or released that year? | Plain mixed list first |
 | Q6 | Is progress a percent, a short note, or both? Hours played for games? | Percent and note; no hours |
 | Q7 | Do you want ratings? | Not in the first release |
-| Q8 | Is it fine that anyone with the site's API key can read all lists? | Leave as is |
+| Q8 | Is it fine that anyone with the site's API key can read all lists, saved web pages included? | Leave as is until Phase 5 |
 | Q9 | Does the app need a new name? | Keep the name for now |
 | Q10 | What contact should the app send to Open Library and MusicBrainz? | The app's public URL, not an email |
+| Q11 | On a TV list, is one item a show, a season or an episode? | Show or season; track the episode in the progress note |

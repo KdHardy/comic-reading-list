@@ -5,7 +5,8 @@ Single-user app: React web app (`web/`), Supabase backend (`supabase/`), browser
 
 ## Current project: Media Lists
 
-Extending the app to books, movies, music and games. Before working on it, read
+Extending the app to books, movies, TV, music, games, podcasts, YouTube videos and
+web pages. Before working on it, read
 `docs/media-lists-spec.md` and `docs/media-lists-progress.md`. Keep the progress file up to date in
 the same PR as the work, and log decisions there.
 
