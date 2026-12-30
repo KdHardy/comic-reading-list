@@ -5,6 +5,9 @@ lists, backed by Supabase, plus a browser extension that scrapes comic details f
 sites and adds them to a list. See [PLAN.md](PLAN.md) for the full design rationale, feature
 checklist, and remaining work.
 
+**In planning:** support for books, movies, music and games. See the
+[spec](docs/media-lists-spec.md) and [progress](docs/media-lists-progress.md).
+
 ## Project layout
 
 ```
