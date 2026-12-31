@@ -13,6 +13,7 @@ One file per list.
 | [Infocom text adventures](./infocom-text-adventures.md) | 35 | Games |
 | [LucasArts adventure games](./lucasarts-adventure-games.md) | 15 | Games |
 | [Sierra On-Line adventure games](./sierra-adventure-games.md) | 76 | Games |
+| [My Marvelous Year podcast episodes](./my-marvelous-year-episodes.md) | 417 | Podcast episodes |
 
 Some games are on more than one list, sometimes with different years or titles (*Zork*, for example).
 Each should become one item shared by those lists.
