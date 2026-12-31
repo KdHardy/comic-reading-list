@@ -32,6 +32,11 @@ assert.deepEqual(await comicsWithoutOwned(), before);
 await call('set_book_owned', 1, false);
 await call('set_book_owned', 3, true);
 const schema = await readSchema(db);
+const { capturedAt, postgres, lastMigration, ...production } = JSON.parse(
+  readFileSync(new URL('./fixtures/production-schema.json', import.meta.url), 'utf8')
+);
+assert.equal(lastMigration, 17);
+assert.deepEqual(schema, production, 'the repo builds the schema production has');
 await db.exec(migration);
 assert.deepEqual(await readSchema(db), schema);
 assert.deepEqual(await owned(), [2, 3]);

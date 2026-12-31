@@ -1,6 +1,6 @@
 {
  "capturedAt": "2026-12-31",
- "lastMigration": 16,
+ "lastMigration": 17,
  "postgres": "PostgreSQL 17.6",
  "columns": {
   "app_secret": [
@@ -18,6 +18,7 @@
    "location3_id integer",
    "next_scan_after timestamp with time zone",
    "number text",
+   "owned boolean not null default false",
    "publish_date date",
    "publisher text",
    "scan_attempts integer not null default 0",
@@ -67,6 +68,7 @@
    "location1_id integer",
    "location2_id integer",
    "media_type text not null",
+   "owned boolean not null default false",
    "progress_note text",
    "progress_percent smallint",
    "release_date date",
@@ -74,6 +76,11 @@
    "status text not null default 'not_started'::text",
    "title text not null",
    "url text"
+  ],
+  "media_search_usage": [
+   "minute timestamp with time zone not null",
+   "provider text not null",
+   "request_count integer not null"
   ],
   "note": [
    "book_id integer",
@@ -230,6 +237,7 @@
   "media_item | media_item_status_check | CHECK ((status = ANY (ARRAY['not_started'::text, 'in_progress'::text, 'completed'::text, 'abandoned'::text])))",
   "media_item | media_item_title_check | CHECK ((btrim(title) <> ''::text))",
   "media_item | media_item_url_check | CHECK ((url ~* '^https?://'::text))",
+  "media_search_usage | media_search_usage_pkey | PRIMARY KEY (provider)",
   "note | note_book_id_fkey | FOREIGN KEY (book_id) REFERENCES book(book_id) ON DELETE CASCADE",
   "note | note_item_id_fkey | FOREIGN KEY (item_id) REFERENCES media_item(item_id) ON DELETE CASCADE",
   "note | note_note_text_check | CHECK ((btrim(note_text) <> ''::text))",
@@ -292,6 +300,7 @@
   "CREATE UNIQUE INDEX location_pkey ON public.location USING btree (location_id)",
   "CREATE UNIQUE INDEX media_item_item_id_media_type_key ON public.media_item USING btree (item_id, media_type)",
   "CREATE UNIQUE INDEX media_item_pkey ON public.media_item USING btree (item_id)",
+  "CREATE UNIQUE INDEX media_search_usage_pkey ON public.media_search_usage USING btree (provider)",
   "CREATE UNIQUE INDEX note_pkey ON public.note USING btree (note_id)",
   "CREATE UNIQUE INDEX pull_list_series_pkey ON public.pull_list_series USING btree (pull_list_series_id)",
   "CREATE UNIQUE INDEX pull_list_series_series_volume_publisher_key ON public.pull_list_series USING btree (series, volume, publisher)",
@@ -334,6 +343,7 @@
   "list_entry true {anon=rm/postgres,authenticated=rm/postgres,postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
   "location true {anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
   "media_item true {anon=r/postgres,authenticated=r/postgres,postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+  "media_search_usage true {postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
   "note true {anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
   "pull_list_series true {anon=rm/postgres,authenticated=rm/postgres,postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
   "reading_list true {anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
@@ -376,11 +386,13 @@
   "reorder_list_entries_v2(text,integer,bigint[]) true {search_path=public} 4cae268add38438f7748e86bf152f16d {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "reorder_pull_list_series(text,jsonb) true {search_path=public} 9ba07e9f18f6353aa6866f0ec0cc3e47 {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "revert_list(text,integer,jsonb) true {search_path=public} d296534921d42f41913938adf9aafa4a {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
-  "revert_list_entries_v2(text,integer,jsonb) true {search_path=public} 635f9a562d5df53bc4a0aae1b47789b3 {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
+  "revert_list_entries_v2(text,integer,jsonb) true {search_path=public} 67bcb075e5257e42faca019de4add49f {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "save_book_thumbnail(text,integer,text,text) true {search_path=public} ece517d2622fb26e8be3328ab6bf4702 {=X/postgres,anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "set_book_completed(text,integer,boolean) true {search_path=public} 1798bf6693bd02c7826a1e056e4bd7d1 {=X/postgres,anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
-  "set_book_location(text,integer,integer,integer) true {search_path=public} 4843304ee6f36b9de8ae4c87f23b804d {=X/postgres,anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
+  "set_book_location(text,integer,integer,integer) true {search_path=public} a5fca6feeee5250858f71df65517eac0 {=X/postgres,anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
+  "set_book_owned(text,integer,boolean) true {search_path=public} 24ea8df8f7ccb9580bcef58dc2fa3e02 {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "set_item_location(text,bigint,integer,integer) true {search_path=public} 656ffcebbb1241ceb4c09f17f97f05b0 {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
+  "set_item_owned(text,bigint,boolean) true {search_path=public} ecb28f7c38f438028992a35eb73568b4 {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "set_item_progress(text,bigint,integer,text) true {search_path=public} e1bd4248e44de86cdc534135f6e9a98e {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "set_item_status(text,bigint,text) true {search_path=public} 62e9781b9973092df7fea50eed5edf35 {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "set_list_type(text,integer,text) true {search_path=public} 779deeb9d351d3489edabaea702b7edc {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
@@ -396,6 +408,7 @@
   "stuart_skip_book(integer,text) true {search_path=public} f79f2f8e4c39cef6e1a036231caabee9 {postgres=X/postgres,service_role=X/postgres}",
   "stuart_tick() true {\"search_path=public, extensions\"} 69f4ca497a8544161fbfdaaca348350a {postgres=X/postgres,service_role=X/postgres}",
   "stuart_upsert_series_volume(jsonb) true {search_path=public} f3f976b3bb7abd5b1275a8ce7569b6a4 {postgres=X/postgres,service_role=X/postgres}",
+  "take_media_search(text,integer) true {search_path=public} 2500ab738339fda2e87a3c083298d0c3 {postgres=X/postgres,service_role=X/postgres}",
   "update_item(text,bigint,jsonb) true {search_path=public} 2e8b5c3cadde824328ad9cd26ac098c6 {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "update_list_title(text,integer,text) true {search_path=public} 7a2ad38c971196d65edec6d4e9d2b9f7 {=X/postgres,anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",
   "update_note(text,integer,text) true {search_path=public} e63c50b6a7dbf3650280e6638a1d0ffb {=X/postgres,anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres}",

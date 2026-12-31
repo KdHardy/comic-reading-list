@@ -9,7 +9,7 @@ describe('searchBooks', () => {
   it('turns Open Library works into items', async () => {
     const fetchFn = answer({
       docs: [
-        { key: '/works/OL17860744W', title: 'The Overstory', author_name: ['Richard Powers'], first_publish_year: 2018, cover_i: 8 },
+        { key: '/works/OL17860744W', title: 'The Overstory', author_name: ['Richard Powers', 'Richard Powers '], first_publish_year: 2018, cover_i: 8 },
         { key: '/works/OL2W', title: 'Anthology', author_name: ['A', 'B', 'C', 'D'], cover_i: -1 },
         { key: '/works/OL3W', title: 'Anonymous' },
         { key: '/authors/OL4A', title: 'Not a work' },

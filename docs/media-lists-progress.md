@@ -3,8 +3,7 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 2. The database and app part is built. To go live, in this order: apply migration 0017,
-deploy `media-search`, merge. **Next:** adding books with the extension.
+**Now:** Phase 2. The database, search and app part is live. **Next:** adding books with the extension.
 
 | Phase | Status |
 | --- | --- |
@@ -43,7 +42,7 @@ deploy `media-search`, merge. **Next:** adding books with the extension.
 ## Phase 2: Books
 
 - [x] Migration 0017: book locations (Hardback, Paperback, Kindle, Kobo, Audible, Libby); `owned` on comics and every other type, with revert support
-- [ ] Apply migration 0017 to production, then deploy `media-search`, before merging the app
+- [x] Apply migration 0017 to production and deploy `media-search` (2026-12-31; existing data verified unchanged, real searches work from the live site)
 - [x] Owned checkbox on every row, comics included
 - [ ] Confirm Open Library cover links display in the app
 - [x] `media-search` Edge Function with a book adapter and rate cap
