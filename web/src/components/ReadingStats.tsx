@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { formatDateGap, type DateGap } from '../lib/currentDateGap';
 import type { HistoricReadingStats } from '../lib/historicReadingStats';
-import type { ListWording } from '../lib/mediaTypes';
+import { capitalize, type ListWording } from '../lib/mediaTypes';
 import type { ListReadingStats, ReadingActivity } from '../lib/readingStats';
 
 interface Props {
@@ -27,7 +27,7 @@ export function ReadingStats({ wording, stats, activity = null, currentDateGap, 
   // The first two describe this list; the rest span the comics on every list.
   const metrics: Metric[] = [
     { label: `Total ${plural}`, value: stats.total, detail: `Longest list: ${record(historicStats?.longestList)}` },
-    { label: `${plural[0].toUpperCase()}${plural.slice(1)} ${finished}`, value: stats.completed },
+    { label: `${capitalize(plural)} ${finished}`, value: stats.completed },
     {
       label: 'Read this week',
       value: record(activity?.completedThisWeek),

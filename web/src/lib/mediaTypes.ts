@@ -22,6 +22,13 @@ export const MEDIA_TYPES: Record<ItemType, MediaTypeInfo> = {
   web_page: { singular: 'web page', plural: 'web pages', finished: 'read', icon: '🔗' },
 };
 
+/** Types there is a way to add so far. The new-list form offers these. */
+export const ADDABLE_TYPES: ItemType[] = ['comic', 'book'];
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export interface ListWording {
   plural: string;
   finished: string;
@@ -37,12 +44,10 @@ export function itemTypeOf(entry: ListEntry): ItemType | null {
   return entry.entry_type === 'item' ? entry.item.media_type : 'comic';
 }
 
-/** The one type a list is about: its limit, or whatever everything on it is. Null when they differ. */
+/** The one type a list is about: its limit, or whatever everything on it is. Null if neither says. */
 export function singleTypeOf(listType: ListType, entries: readonly ListEntry[]): ItemType | null {
   if (listType !== 'mixed') return listType;
   const types = new Set(entries.map(itemTypeOf).filter((type) => type !== null));
-  // Comics are the only thing that can be added so far, so an empty list is still worded for them.
-  if (types.size === 0) return 'comic';
   return types.size === 1 ? [...types][0] : null;
 }
 

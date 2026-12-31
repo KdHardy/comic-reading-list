@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createReadingList, fetchLists } from './lib/api';
+import { createList, fetchLists } from './lib/api';
 import { useOnlineStatus } from './lib/onlineStatus';
 import { readCachedLists, writeCachedLists } from './lib/readingListCache';
-import type { ReadingListSummary } from './lib/types';
+import { MEDIA_TYPES, listTypeOf } from './lib/mediaTypes';
+import type { ListType, ReadingListSummary } from './lib/types';
+import { NewListDialog } from './components/NewListDialog';
 import { PullListPage } from './components/PullListPage';
 import { ReadingListPage } from './components/ReadingListPage';
 import { ThemeToggle } from './components/ThemeToggle';
@@ -14,6 +16,21 @@ type Page = 'lists' | 'pull-list';
 
 function pageFromHash(): Page {
   return window.location.hash === PULL_LIST_HASH ? 'pull-list' : 'lists';
+}
+
+/** `#/list/5` opens list 5; `#/` opens the last list used. */
+function listIdFromHash(): number | null {
+  const match = window.location.hash.match(/^#\/list\/(\d+)$/);
+  return match ? Number(match[1]) : null;
+}
+
+function listHash(listId: number): string {
+  return `#/list/${listId}`;
+}
+
+function listLabel(list: ReadingListSummary): string {
+  const type = listTypeOf(list);
+  return type === 'mixed' ? list.list_name : `${MEDIA_TYPES[type].icon} ${list.list_name}`;
 }
 
 function readSavedListId(): number | null {
@@ -29,9 +46,13 @@ function saveListId(listId: number | null) {
 }
 
 function pickListId(lists: ReadingListSummary[], preferListId?: number): number {
+  const linkedId = listIdFromHash();
   const savedId = readSavedListId();
   if (preferListId != null && lists.some((l) => l.list_id === preferListId)) {
     return preferListId;
+  }
+  if (linkedId != null && lists.some((l) => l.list_id === linkedId)) {
+    return linkedId;
   }
   if (savedId != null && lists.some((l) => l.list_id === savedId)) {
     return savedId;
@@ -58,7 +79,8 @@ function applyLists(
 
 export default function App() {
   const [lists, setLists] = useState<ReadingListSummary[]>([]);
-  const [selectedListId, setSelectedListId] = useState<number | null>(readSavedListId);
+  const [selectedListId, setSelectedListId] = useState<number | null>(() => listIdFromHash() ?? readSavedListId());
+  const [creatingList, setCreatingList] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [usingCache, setUsingCache] = useState(false);
@@ -70,6 +92,11 @@ export default function App() {
   useEffect(() => {
     function onHashChange() {
       setPage(pageFromHash());
+      const linkedId = listIdFromHash();
+      if (linkedId != null && listsRef.current.some((l) => l.list_id === linkedId)) {
+        setSelectedListId(linkedId);
+        saveListId(linkedId);
+      }
     }
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -134,21 +161,14 @@ export default function App() {
   function handleListChange(listId: number) {
     setSelectedListId(listId);
     saveListId(listId);
+    window.location.hash = listHash(listId);
   }
 
-  async function handleCreateList() {
-    if (!online) {
-      alert('Creating a list requires a network connection.');
-      return;
-    }
-    const name = window.prompt('New reading list name:');
-    if (!name || !name.trim()) return;
-    try {
-      const newId = await createReadingList(name.trim());
-      await reloadLists(newId);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : 'Failed to create list.');
-    }
+  async function handleCreateList(name: string, type: ListType) {
+    const newId = await createList(name, type);
+    await reloadLists(newId);
+    window.location.hash = listHash(newId);
+    setCreatingList(false);
   }
 
   if (loading) return <div className="app-status">Loading…</div>;
@@ -181,11 +201,11 @@ export default function App() {
                 {lists.length === 0 && <option value="">No lists yet</option>}
                 {lists.map((l) => (
                   <option key={l.list_id} value={l.list_id}>
-                    {l.list_name}
+                    {listLabel(l)}
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={handleCreateList} disabled={!online} title={!online ? 'Requires network' : undefined}>
+              <button type="button" onClick={() => setCreatingList(true)} disabled={!online} title={!online ? 'Requires network' : undefined}>
                 + New list
               </button>
             </>
@@ -201,6 +221,8 @@ export default function App() {
             : 'Showing cached reading list — could not refresh from the network.'}
         </div>
       )}
+
+      {creatingList && <NewListDialog onCreate={handleCreateList} onClose={() => setCreatingList(false)} />}
 
       <main>
         {page === 'pull-list' ? (

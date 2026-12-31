@@ -5,7 +5,10 @@ import {
   type ListEntry,
   type ListSnapshot,
   type ItemStatus,
+  type ListType,
   type LocationOption,
+  type MediaType,
+  type NewItem,
   type Note,
   type PullListIssue,
   type PullListSeriesMeta,
@@ -19,14 +22,14 @@ import {
 const BOOK_FIELDS = `
   book_id, publisher, series, volume, number, event, publish_date,
   thumbnail, thumbnail_mime, thumbnail_cached_at,
-  location1_id, location2_id, location3_id, completed, completed_date
+  location1_id, location2_id, location3_id, completed, completed_date, owned
 `;
 
 const NOTE_FIELDS = 'note_id, note_text, created_at';
 
 const MEDIA_ITEM_FIELDS = `
   item_id, media_type, kind, title, creator, url, release_date, release_year, cover_url,
-  status, progress_percent, progress_note, completed_date, location1_id, location2_id
+  status, progress_percent, progress_note, completed_date, location1_id, location2_id, owned
 `;
 
 export async function fetchLists(): Promise<ReadingListSummary[]> {
@@ -131,10 +134,11 @@ export async function fetchListDetail(
   };
 }
 
-export async function createReadingList(listName: string): Promise<number> {
-  const { data, error } = await supabase.rpc('create_reading_list', {
+export async function createList(listName: string, listType: ListType): Promise<number> {
+  const { data, error } = await supabase.rpc('create_list', {
     p_secret: WRITE_SECRET,
     p_list_name: listName,
+    p_list_type: listType,
   });
   if (error) throw error;
   return data as number;
@@ -166,6 +170,48 @@ export async function setBookLocation(bookId: number, slot: 1 | 2 | 3, locationI
     p_location_id: locationId,
   });
   if (error) throw error;
+}
+
+export async function setBookOwned(bookId: number, owned: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_book_owned', {
+    p_secret: WRITE_SECRET,
+    p_book_id: bookId,
+    p_owned: owned,
+  });
+  if (error) throw error;
+}
+
+export async function setItemOwned(itemId: number, owned: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_item_owned', {
+    p_secret: WRITE_SECRET,
+    p_item_id: itemId,
+    p_owned: owned,
+  });
+  if (error) throw error;
+}
+
+/** Look items up through the media-search Edge Function. Errors carry a message fit to show. */
+export async function searchMedia(type: MediaType, query: string): Promise<NewItem[]> {
+  const { data, error } = await supabase.functions.invoke('media-search', {
+    body: { type, query },
+    headers: { 'x-app-secret': WRITE_SECRET },
+  });
+  if (error) {
+    const response = (error as { context?: unknown }).context;
+    const body = response instanceof Response ? await response.json().catch(() => null) : null;
+    throw new Error(body?.error ?? "Search isn't available right now. You can still enter it yourself.");
+  }
+  return data.results;
+}
+
+export async function addItemToList(listId: number, item: NewItem): Promise<{ already_on_list: boolean }> {
+  const { data, error } = await supabase.rpc('add_item_to_list', {
+    p_secret: WRITE_SECRET,
+    p_list_id: listId,
+    p_item: item,
+  });
+  if (error) throw error;
+  return data;
 }
 
 export async function setItemStatus(itemId: number, status: ItemStatus): Promise<void> {

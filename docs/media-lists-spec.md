@@ -3,8 +3,7 @@
 Extends Comic Reading List from comics to **books, movies, TV, music, games, podcasts, YouTube videos
 and web pages**. Any list can hold a mix; you can limit a list to one type.
 
-- **Status:** draft v0.4 (2026-12-31). Phase 1 is built: the database foundation, and an app that can show any
-  type. There is no way to add the new types yet.
+- **Status:** draft v0.4 (2026-12-31). Phase 1 is live. Phase 2 (books) is in progress.
 - **Progress and decision log:** [media-lists-progress.md](./media-lists-progress.md)
 - **Current app:** [comiclist-page.md](./comiclist-page.md), [pull-list-page.md](./pull-list-page.md)
 
@@ -72,7 +71,7 @@ erDiagram
 | `media_type` | `book`, `movie`, `tv`, `music`, `game`, `podcast`, `youtube`, `web_page` |
 | `kind` | What one item is: `album` or `song`, podcast `show` or `episode`, TV `show` or `season`. Required for those three types, empty for the rest |
 | `title` | Required |
-| `creator` | Author, director, artist, developer, podcast host, channel or site. Used for the row subtitle and for spotting duplicates |
+| `creator` | Author (always shown on book rows), director, artist, developer, podcast host, channel or site. Used for the row subtitle and for spotting duplicates |
 | `url` | Page to open the item. Required for web pages and YouTube videos |
 | `release_date`, `release_year` | Year alone is common; the date is filled when known |
 | `cover_url` | Link to the provider's image (see 4.7) |
@@ -80,6 +79,7 @@ erDiagram
 | `progress_percent`, `progress_note` | Both optional, e.g. 40 and "Act 2" |
 | `completed_date` | Set and cleared with `completed` status, as for comics |
 | `location1_id`, `location2_id` | Where to read, watch, listen or play |
+| `owned` | Yes or no, default no. Yes: it's in my collection. No: I'm looking to get it, or would use a service to read, watch or listen. Added in Phase 2, to comics too (4.4) |
 | `created_at` | |
 
 ### 4.2 Detail tables: what differs
@@ -89,7 +89,7 @@ introduces its type, so its fields can be settled with real data.
 
 | Type | Table | One item is | Fields |
 | --- | --- | --- | --- |
-| Books | `prose_book` | A book, any edition | publisher, series name and number, page count, fiction/nonfiction |
+| Books | `prose_book` (when something needs these fields) | A book, any edition | publisher, series name and number, page count, fiction/nonfiction |
 | Movies | `movie` | A movie | runtime |
 | TV | `tv_show` | A show or one season (proposed, Q11) | season number, season and episode counts, network, still airing |
 | Music | `music` | An album or a song | album title (for songs), track count, duration |
@@ -115,13 +115,14 @@ per `(media_type, source, source_id)`. Section 4.6 has the matching rules.
 | `list_entry` | Add `item_id` and entry type `item`. An entry has exactly one of: comic, item, divider. An item appears at most once per list |
 | `location` | Add `media_type` (default `comic`); names become unique per type, so Hoopla can serve both comics and audiobooks |
 | `note` | Add `item_id`; each note belongs to one comic or one item |
+| `book` (comics) | Add `owned`, the same as on `media_item`. Migration 0017, Phase 2 |
 
-Starting locations for the new types (proposed). Each set is added in the phase that introduces its
+Starting locations for the new types (books confirmed, the rest proposed). Each set is added in the phase that introduces its
 type, once the web app filters location menus by type:
 
 | Type | Locations |
 | --- | --- |
-| Books | Kindle, Audible, Hardback, Paperback, Libby, Hoopla |
+| Books | Hardback, Paperback, Kindle, Kobo, Audible, Libby |
 | Movies | Netflix, Disney+, Max, Prime Video, Apple TV, Disc, Theater |
 | Music | Spotify, Apple Music, Vinyl, CD |
 | Games | Steam, PlayStation, Xbox, Switch, PC (other) |
@@ -143,6 +144,8 @@ With A, the web app hides the split behind one `ListItem` shape (section 5.1). B
 
 - **Completion belongs to the item, not the list**, as with comics today: finish a game once and it
   shows finished on every list.
+- **Owned belongs to the item too**, and is separate from its location: a book can be marked Kindle
+  and not owned yet. The exception is a comic's Local location, which means owned. Every type has it, comics included. Revert restores it.
 - **Lists are mixed unless you choose a type.** The type is a choice made in the new-list form, never
   worked out from what's on the list. A mixed list takes anything.
 - **A list limited to a type takes only that type.** The add functions check this, `add_book_to_list`
@@ -224,6 +227,7 @@ The extension is the only way to add comics today. The new types can be added fr
 - The checkbox stays and means "completed" for every type.
 - Items also get a status menu and an optional progress field: a percent and/or a
   short note such as "Act 2" or "S2 E4".
+- Every row, comics included, gets an **Owned** checkbox.
 - Hide-completed hides `completed` and `abandoned` items (proposed).
 
 ## 6. Search providers
@@ -261,7 +265,7 @@ Limits and terms:
 
 - Open Library allows 1 request/second, or 3 if the User-Agent includes a contact email.
 - MusicBrainz allows 1 request/second per IP address, refuses everything while over it, and asks for
-  a contact URL or email in the User-Agent. See Q10.
+  a contact URL or email in the User-Agent, to settle in Phase 7.
 - Reported by web search, not yet confirmed at the source: TMDB requires attribution, a written
   agreement for commercial use, and JustWatch credit for "where to watch" data. IGDB signs in
   through Twitch and is commonly cited at 4 requests/second; its personal-use terms need checking.
@@ -363,5 +367,4 @@ before Phase 5**, when web pages arrive.
 | Q7 | Do you want ratings? | Not in the first release |
 | Q8 | Is it fine that anyone with the site's API key can read all lists, saved web pages included? | Leave as is until Phase 5 |
 | Q9 | Does the app need a new name? | Keep the name for now |
-| Q10 | What contact should the app send to Open Library and MusicBrainz? | The app's public URL, not an email |
 | Q11 | On a TV list, is one item a show, a season or an episode? | Show or season; track the episode in the progress note |

@@ -43,7 +43,7 @@ describe('locationsFor', () => {
 describe('singleTypeOf', () => {
   it('uses the limit, then what is on the list', () => {
     expect(singleTypeOf('game', [])).toBe('game');
-    expect(singleTypeOf('mixed', [])).toBe('comic');
+    expect(singleTypeOf('mixed', [])).toBeNull();
     expect(singleTypeOf('mixed', [comicEntry(1)])).toBe('comic');
     expect(singleTypeOf('mixed', [itemEntry(1)])).toBe('game');
     expect(singleTypeOf('mixed', [comicEntry(1), itemEntry(2)])).toBeNull();
@@ -67,7 +67,7 @@ describe('items in list order and snapshots', () => {
   });
 
   it('puts items in their own part of the snapshot', () => {
-    const snapshot = snapshotFromEntries('Mixed', [comicEntry(1), itemEntry(2, { location1_id: 9 })]);
+    const snapshot = snapshotFromEntries('Mixed', [comicEntry(1), itemEntry(2, { location1_id: 9, owned: true })]);
     expect(snapshot.books).toHaveLength(1);
     expect(snapshot.items).toEqual([
       {
@@ -80,6 +80,7 @@ describe('items in list order and snapshots', () => {
         progress_note: null,
         location1_id: 9,
         location2_id: null,
+        owned: true,
       },
     ]);
   });
