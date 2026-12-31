@@ -3,7 +3,7 @@
 Extends Comic Reading List from comics to **books, movies, TV, music, games, podcasts, YouTube videos
 and web pages**. Any list can hold a mix; you can limit a list to one type.
 
-- **Status:** draft v0.3 (2026-12-31). Nothing here is built yet.
+- **Status:** draft v0.4 (2026-12-31). The database foundation is migration 0016; nothing else is built yet.
 - **Progress and decision log:** [media-lists-progress.md](./media-lists-progress.md)
 - **Current app:** [comiclist-page.md](./comiclist-page.md), [pull-list-page.md](./pull-list-page.md)
 
@@ -69,12 +69,13 @@ erDiagram
 | --- | --- |
 | `item_id` | Primary key |
 | `media_type` | `book`, `movie`, `tv`, `music`, `game`, `podcast`, `youtube`, `web_page` |
+| `kind` | What one item is: `album` or `song`, podcast `show` or `episode`, TV `show` or `season`. Required for those three types, empty for the rest |
 | `title` | Required |
 | `creator` | Author, director, artist, developer, podcast host, channel or site. Used for the row subtitle and for spotting duplicates |
 | `url` | Page to open the item. Required for web pages and YouTube videos |
 | `release_date`, `release_year` | Year alone is common; the date is filled when known |
 | `cover_url` | Link to the provider's image (see 4.7) |
-| `status` | `not_started`, `in_progress`, `completed`, `abandoned` |
+| `status` | `not_started` (default), `in_progress`, `completed`, `abandoned` |
 | `progress_percent`, `progress_note` | Both optional, e.g. 40 and "Act 2" |
 | `completed_date` | Set and cleared with `completed` status, as for comics |
 | `location1_id`, `location2_id` | Where to read, watch, listen or play |
@@ -89,10 +90,10 @@ introduces its type, so its fields can be settled with real data.
 | --- | --- | --- | --- |
 | Books | `prose_book` | A book, any edition | publisher, series name and number, page count, fiction/nonfiction |
 | Movies | `movie` | A movie | runtime |
-| TV | `tv_show` | A show or one season (proposed, Q11) | kind, season number, season and episode counts, network, still airing |
-| Music | `music` | An album or a song | kind, album title (for songs), track count, duration |
+| TV | `tv_show` | A show or one season (proposed, Q11) | season number, season and episode counts, network, still airing |
+| Music | `music` | An album or a song | album title (for songs), track count, duration |
 | Games | `game` | A game | publisher, release platforms, platform I'm playing on |
-| Podcasts | `podcast` | A podcast or one episode | kind, podcast name (for episodes), duration, feed URL |
+| Podcasts | `podcast` | A podcast or one episode | podcast name (for episodes), duration, feed URL |
 | YouTube | `youtube_video` | One video | video ID, duration |
 | Web pages | `web_page` | One page | site name, description |
 
@@ -114,7 +115,8 @@ per `(media_type, source, source_id)`. Section 4.6 has the matching rules.
 | `location` | Add `media_type` (default `comic`); names become unique per type, so Hoopla can serve both comics and audiobooks |
 | `note` | Add `item_id`; each note belongs to one comic or one item |
 
-Starting locations for the new types (proposed):
+Starting locations for the new types (proposed). Each set is added in the phase that introduces its
+type, once the web app filters location menus by type:
 
 | Type | Locations |
 | --- | --- |
@@ -148,8 +150,10 @@ With A, the web app hides the split behind one `ListItem` shape (section 5.1). B
 - **Changing it later** (proposed): a limited list can go back to mixed at any time. A mixed list can
   be limited only if everything on it already matches.
 - **Duplicates:** when adding, look for (1) a shared identifier, then (2) the same type, title and
-  creator, ignoring case and punctuation, with no conflicting year. A match is reused and learns any
-  new identifiers. Anything less certain creates a new item. The web app also shows similar titles
+  creator, ignoring case and punctuation, with no conflicting year. Items of different kinds never
+  match. Nor do two items that one source lists separately. Books ignore the year and that last
+  rule, because one book covers every edition. Web pages and videos match by link only. A match is reused, learns any new
+  identifiers and has gaps filled in. Anything less certain creates a new item. The web app also shows similar titles
   before adding, and a merge tool can come later.
 - **Links** are cleaned before matching: tracking parameters such as `utm_*` are dropped, and
   YouTube URLs are reduced to the video ID.
@@ -169,7 +173,7 @@ moves the image, most likely for web pages. A placeholder with the type's icon c
 | `reorder_list_entries_v2`, `delete_list_entry_v2`, divider functions | Work on entry IDs, so expected to be reusable as is. Add tests with item entries |
 | `revert_list_entries_v2` | **Must change**: it only knows comics and dividers |
 | `add_book_to_list` | Add the list-type check |
-| `add_item_to_list`, `update_item`, `set_item_status`, `set_item_location`, `add_item_note` | New |
+| `add_item_to_list`, `update_item`, `set_item_status`, `set_item_progress`, `set_item_location`, `add_item_note` | New |
 | `create_list` (with optional type), `set_list_type` | New; `create_reading_list` stays for the extension and makes mixed lists |
 
 ## 5. Web app

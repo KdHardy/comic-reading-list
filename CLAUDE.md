@@ -26,6 +26,7 @@ CI runs all three checks on pull requests.
 - `list_entry` is the source of truth for list order; `reading_order` is a compatibility mirror.
 - All writes go through RPCs that call `_check_secret`. RLS blocks direct writes.
 - Migrations are numbered files in `supabase/migrations/`. Production has differed from them, so
-  check the live schema before writing one.
+  check the live schema before writing one. `web/scripts/production-db.mjs` builds a
+  production-shaped test database; `fixtures/production-schema.json` is the schema it must match.
 - Production holds real reading data. Merging to `master` deploys the web app, but not migrations
   or Edge Functions.

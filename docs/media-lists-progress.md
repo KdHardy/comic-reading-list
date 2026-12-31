@@ -3,12 +3,13 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 0, one task left. **Next:** Phase 1, starting with the database pull request.
+**Now:** Phase 1, database pull request. **Next:** apply migration 0016 to production, then the app and
+extension pull request.
 
 | Phase | Status |
 | --- | --- |
-| 0. Groundwork | In progress |
-| 1. Foundation | Not started |
+| 0. Groundwork | Done |
+| 1. Foundation | In progress |
 | 2. Books | Not started |
 | 3. Games | Not started |
 | 4. Moving between lists | Not started |
@@ -24,15 +25,16 @@ same pull request as the work: tick the task, and log any decision that changes 
 - [x] Try the search providers: Open Library and MusicBrainz work; the others need keys
 - [x] Answer Q1 to Q3 (they shape the Phase 1 tables)
 - [x] Merge [PR 21](https://github.com/KdHardy/comic-reading-list/pull/21), whose migrations were already live
-- [ ] Capture production's real schema as a test fixture
+- [x] Capture production's real schema as a test fixture (`web/scripts/fixtures/production-schema.json`); the repo's migrations now build exactly that schema
 
 ## Phase 1: Foundation
 
-- [ ] Migration 0016: `media_item`, `item_identifier`, `list_type` (default `mixed`), `is_ranked`, item entries, typed locations, item notes
-- [ ] RPCs: create list with an optional type, change type, add/update item, status, location, notes
-- [ ] Duplicate matching and link cleaning (spec 4.6)
-- [ ] Revert handles items; `add_book_to_list` refuses lists limited to another type
-- [ ] Migration tests: production constraint names, mixed lists take anything, limited lists only their type, reorder/delete/revert with items
+- [x] Migration 0016: `media_item`, `item_identifier`, `list_type` (default `mixed`), `is_ranked`, item entries, typed locations, item notes
+- [x] RPCs: create list with an optional type, change type, add/update item, status, location, notes
+- [x] Duplicate matching and link cleaning (spec 4.6)
+- [x] Revert handles items; `add_book_to_list` refuses lists limited to another type
+- [x] Migration tests: production constraint names, mixed lists take anything, limited lists only their type, reorder/delete/revert with items
+- [ ] Apply migration 0016 to production (needs the owner's go-ahead), before the web changes merge
 - [ ] `ListItem` shape, type registry, and `ItemRow` split out of `BookRow`
 - [ ] Web and offline cache read `list_type`; location menus filter by type
 - [ ] Extension skips lists limited to another type when adding comics
@@ -40,7 +42,7 @@ same pull request as the work: tick the task, and log any decision that changes 
 
 ## Phase 2: Books
 
-- [ ] `prose_book` table
+- [ ] `prose_book` table and book locations
 - [ ] Confirm Open Library cover links display in the app
 - [ ] `media-search` Edge Function with a book adapter and rate cap
 - [ ] New-list form with optional type (Mixed by default); type icons in the list picker and on mixed rows; `#/list/<id>` URLs
@@ -54,7 +56,7 @@ same pull request as the work: tick the task, and log any decision that changes 
 ## Phase 3: Games
 
 - [ ] Confirm IGDB terms for personal use; get Twitch credentials
-- [ ] `game` table and search adapter
+- [ ] `game` table, game locations and search adapter
 - [ ] Extension: Steam adapter
 - [ ] Status menu and progress on rows
 - [ ] Ranked lists show positions
@@ -79,12 +81,12 @@ same pull request as the work: tick the task, and log any decision that changes 
 
 - [ ] Settle Q11 (show, season or episode)
 - [ ] Confirm TMDB terms; get a key; add attribution
-- [ ] `movie` and `tv_show` tables, search adapter and rows
+- [ ] `movie` and `tv_show` tables, locations, search adapter and rows
 - [ ] Extension: IMDb adapter
 
 ## Phase 7: Music and podcasts
 
-- [ ] `music` and `podcast` tables
+- [ ] `music` and `podcast` tables and locations
 - [ ] Music search (MusicBrainz, Cover Art Archive) with retry, and singles searched before recordings
 - [ ] Podcast search (check iTunes Search for shows and episodes first)
 - [ ] Rows for albums, songs, podcasts and episodes
@@ -118,3 +120,6 @@ same pull request as the work: tick the task, and log any decision that changes 
 | 2026-12-31 | Every list starts as mixed, existing ones included. You can limit a list to one type when creating it; it then takes only that type | Confirmed |
 | 2026-12-31 | The type limit is checked when adding, for the web app and extension alike, not built into the tables | Proposed |
 | 2026-12-31 | A list's type can be changed later, if everything on it fits | Proposed |
+| 2026-12-31 | `kind` (album or song, show or episode, show or season) lives on `media_item`, not the detail tables, so an album and its title song aren't merged | Built in 0016 |
+| 2026-12-31 | Books match on title and author whatever the year, since editions differ | Built in 0016 |
+| 2026-12-31 | A type's locations arrive with that type. The live web app shows every location on comics until the filter ships | Built in 0016 |
