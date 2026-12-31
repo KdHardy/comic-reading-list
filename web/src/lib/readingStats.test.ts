@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { calculateListReadingStats, calculateReadingActivity } from './readingStats';
+import type { ListEntry } from './types';
 
 const originalTimezone = process.env.TZ;
 
@@ -11,9 +12,11 @@ afterAll(() => {
   process.env.TZ = originalTimezone;
 });
 
-function row(completed: boolean) {
-  return { book: { completed } };
+function row(completed: boolean): ListEntry {
+  return { entry_type: 'book', book: { completed } } as ListEntry;
 }
+
+const divider = { entry_type: 'divider', book: null } as ListEntry;
 
 describe('calculateListReadingStats', () => {
   it('returns zeroed counts for an empty list', () => {
@@ -28,7 +31,7 @@ describe('calculateListReadingStats', () => {
   });
 
   it('excludes divider entries', () => {
-    expect(calculateListReadingStats([row(true), { book: null }, row(false)])).toEqual({
+    expect(calculateListReadingStats([row(true), divider, row(false)])).toEqual({
       total: 2,
       completed: 1,
     });

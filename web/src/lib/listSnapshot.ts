@@ -13,6 +13,19 @@ export function snapshotFromEntries(listName: string, entries: ListEntry[]): Lis
       location2_id: entry.book.location2_id,
       location3_id: entry.book.location3_id,
     })),
+    items: entries
+      .filter((entry) => entry.entry_type === 'item')
+      .map(({ entry_id, item_id, read_order, item }) => ({
+        entry_id,
+        item_id,
+        read_order,
+        status: item.status,
+        completed_date: item.completed_date,
+        progress_percent: item.progress_percent,
+        progress_note: item.progress_note,
+        location1_id: item.location1_id,
+        location2_id: item.location2_id,
+      })),
     dividers: entries
       .filter((entry) => entry.entry_type === 'divider')
       .map((entry) => ({

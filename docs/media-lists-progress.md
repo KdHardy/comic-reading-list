@@ -3,12 +3,13 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 1. The database part is live. **Next:** the app and extension pull request.
+**Now:** Phase 1 is built. Its app part goes live when the pull request merges; the extension part once
+the extension is reloaded. **Next:** Phase 2, books.
 
 | Phase | Status |
 | --- | --- |
 | 0. Groundwork | Done |
-| 1. Foundation | In progress |
+| 1. Foundation | Done |
 | 2. Books | Not started |
 | 3. Games | Not started |
 | 4. Moving between lists | Not started |
@@ -34,10 +35,10 @@ same pull request as the work: tick the task, and log any decision that changes 
 - [x] Revert handles items; `add_book_to_list` refuses lists limited to another type
 - [x] Migration tests: production constraint names, mixed lists take anything, limited lists only their type, reorder/delete/revert with items
 - [x] Apply migration 0016 to production (2026-12-31; existing data verified unchanged)
-- [ ] `ListItem` shape, type registry, and `ItemRow` split out of `BookRow`
-- [ ] Web and offline cache read `list_type`; location menus filter by type
-- [ ] Extension skips lists limited to another type when adding comics
-- [ ] Check: existing lists, Pull List, Stuart and extension behave as before
+- [x] `ListItem` shape, type registry, and `ItemRow` split out of `BookRow`
+- [x] Web and offline cache read `list_type`; location menus filter by type
+- [x] Extension skips lists limited to another type when adding comics
+- [x] Check: all 8 existing lists and the Pull List render exactly as before (old and new builds compared on live data, nothing written); the extension popup still offers all 8. Stuart wasn't touched
 
 ## Phase 2: Books
 
@@ -122,3 +123,6 @@ same pull request as the work: tick the task, and log any decision that changes 
 | 2026-12-31 | `kind` (album or song, show or episode, show or season) lives on `media_item`, not the detail tables, so an album and its title song aren't merged | Built in 0016 |
 | 2026-12-31 | Books match on title and author whatever the year, since editions differ | Built in 0016 |
 | 2026-12-31 | A type's locations arrive with that type. The live web app shows every location on comics until the filter ships | Built in 0016 |
+| 2026-12-31 | An unlimited list holding only one type is worded for that type; an empty one is worded for comics | Built |
+| 2026-12-31 | "Read this week" and the streaks still count comics only, on every list. Counting other types waits for Phase 8 | Built |
+| 2026-12-31 | Hiding finished items also hides abandoned ones | Built |

@@ -30,8 +30,8 @@ Auth model today: shared write secret (`app_secret` + `VITE_WRITE_SECRET`), not 
 - **List picker** — all `reading_list` rows; create via `create_reading_list` RPC; editable list title (`EditableTitle` → `update_list_title`).
 - **Hide read** — `HideReadToggle`; preference per list: `comic-reading-list:hideRead:{listId}` (`'1'` / `'0'`).
 - **Reading stats** — `ReadingStats`: Total comics, Comics read (current list); Read this week, Current streak, Current date gap (collection-wide extras); historic “longest / best” details when available.
-- **Book rows** — `BookRow`: complete checkbox, ▲/▼ + drag handle (`@dnd-kit`), thumbnail, title `{Series} (Vol {Volume}) #{Number}`, publisher + publish date, **Location 1 / Location 2** dropdowns, notes (`NoteList`), delete.
-- **Location 3** — column exists on `book`; **hidden in UI** (`LOCATION_FIELDS` = `location1_id`, `location2_id` only).
+- **Item rows** — `ItemRow` draws every type from the common `ListItem` shape (`lib/listItem.ts`). For a comic: complete checkbox, ▲/▼ + drag handle (`@dnd-kit`), thumbnail, title `{Series} (Vol {Volume}) #{Number}`, publisher + publish date, **Location 1 / Location 2** dropdowns, notes (`NoteList`), delete.
+- **Location 3** — column exists on `book`; **hidden in UI** (`toListItem` passes on `location1_id` and `location2_id` only).
 - **Section dividers** — `DividerRow` (inline rename / clear / complete / drag / delete; no left ▲/▼); insert via `DividerInsertZone` hover line + **+** above each **visible book**.
 - **Revert** — snapshot of list name + books/dividers at load (`listSnapshot.ts`); restores via `revert_list_entries_v2`.
 - **Refresh** — full load on `listId` change; silent reload on tab visibility + 20s poll while visible (extension adds).
@@ -47,7 +47,7 @@ Auth model today: shared write secret (`app_secret` + `VITE_WRITE_SECRET`), not 
 | Rule | Behavior |
 | --- | --- |
 | Insert target | Hover/insert zone only above **book** rows (not above dividers) |
-| Default name | `defaultDividerName(bookBelow)` → `Publisher + Date`, else publisher, else date, else `New Section`; persisted once — never recomputed on move |
+| Default name | `defaultDividerName(itemBelow)` → `Publisher + Date`, else publisher, else date, else `New Section`; persisted once — never recomputed on move |
 | Insert RPC | `create_section_divider_v2(p_list_id, p_divider_name, p_before_entry_id)` |
 | Hide-read insert | `beforeEntryId` = visible unread book’s `entry_id` (`resolveDividerInsertBeforeEntryId` is identity) |
 | Hide-read visibility | Completed books hidden. A divider is shown only if the book-run **above** and **below** it each contain ≥1 unread (`filterVisibleEntries`) |
@@ -102,7 +102,7 @@ Verify scripts: `supabase/verify_reading_order_repair.sql`, `supabase/verify_lis
 
 ### Location dropdown source
 
-- UI loads `location` via `fetchLocations()` → `location_id`, `location_name` ordered by `location_id`.
+- UI loads `location` via `fetchLocations()` → `location_id`, `location_name`, `media_type` ordered by `location_id`; each row offers only the ones for its type.
 - Migration seeds: Local, Marvel Unlimited, DC Universe Infinite, Hoopla, Comixology (+ Kobo, Neon Ichiban in 0008).
 - **Production data (not a repo migration):** exact name `Hoopla` was renamed in place to **`Hoopla (KCLS)`** (`location_id = 4`); new row **`Hoopla (SPL)`** (`location_id = 8`). Existing book FKs to id 4 kept working. See store audit `internal/hoopla-kcls-spl-location-split-audit.md`.
 - Writes: RPC `set_book_location(p_book_id, p_slot 1|2|3, p_location_id)`.
@@ -115,17 +115,18 @@ From `web/src/lib/api.ts` (all pass `p_secret: WRITE_SECRET`):
 | --- | --- |
 | `createReadingList` | `create_reading_list` |
 | `updateListTitle` | `update_list_title` |
-| `setBookCompleted` | `set_book_completed` |
-| `setBookLocation` | `set_book_location` |
+| `setBookCompleted` / `setItemStatus` | `set_book_completed` / `set_item_status` |
+| `setBookLocation` / `setItemLocation` | `set_book_location` / `set_item_location` |
 | `deleteListEntry` | `delete_list_entry_v2` |
 | `createSectionDivider` | `create_section_divider_v2` |
 | `updateSectionDivider` | `update_section_divider_v2` |
 | `reorderListEntries` | `reorder_list_entries_v2` |
 | `revertList` | `revert_list_entries_v2` |
+| `addItemNote` | `add_item_note` |
 | `addNote` / `updateNote` / `deleteNote` | `add_note` / `update_note` / `delete_note` |
 | `saveBookThumbnail` | `save_book_thumbnail` |
 
-Reads: PostgREST `SELECT` on `reading_list`, `list_entry` (nested `book` + `notes`), `location`, `book` (historic completed dates).
+Reads: PostgREST `SELECT` on `reading_list`, `list_entry` (nested `book` or `media_item`, + `notes`), `location`, `book` (historic completed dates).
 
 ## App architecture
 
@@ -140,7 +141,8 @@ Reads: PostgREST `SELECT` on `reading_list`, `list_entry` (nested `book` + `note
 | Path | Role |
 | --- | --- |
 | `components/ReadingListPage.tsx` | Page state, load/reorder/hide-read/dividers/stats/revert |
-| `components/BookRow.tsx` | Issue row UI |
+| `components/ItemRow.tsx` / `LinkedCover.tsx` | Row UI for every type; linked covers for types other than comics |
+| `lib/listItem.ts` / `mediaTypes.ts` | Common item shape and edits; label, icon and wording per type |
 | `components/DividerRow.tsx` / `DividerInsertZone.tsx` | Dividers |
 | `components/HideReadToggle.tsx` / `EditableTitle.tsx` / `ReadingStats.tsx` / `NoteList.tsx` | Toolbar / stats / notes |
 | `lib/api.ts` | Supabase reads + RPCs |

@@ -11,6 +11,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import {
+  addItemNote,
   addNote,
   createSectionDivider,
   deleteListEntry,
@@ -21,12 +22,24 @@ import {
   revertList,
   setBookCompleted,
   setBookLocation,
+  setItemLocation,
+  setItemStatus,
   reorderListEntries,
   updateListTitle,
   updateNote,
   updateSectionDivider,
 } from '../lib/api';
 import { defaultDividerName } from '../lib/divider';
+import {
+  isContentEntry,
+  toListItem,
+  updateItem,
+  withCompleted,
+  withLocation,
+  withNotes,
+  type ContentEntry,
+  type ListItem,
+} from '../lib/listItem';
 import {
   computeDragReorder,
   computeStepReorder,
@@ -43,15 +56,23 @@ import {
   writeCachedListDetail,
   writeCachedLocations,
 } from '../lib/readingListCache';
+import { listTypeOf, singleTypeOf, wordingFor } from '../lib/mediaTypes';
 import { calculateCurrentDateGap } from '../lib/currentDateGap';
 import { calculateHistoricReadingStats, type HistoricReadingStats } from '../lib/historicReadingStats';
 import { calculateListReadingStats, calculateReadingActivity, type ReadingActivity } from '../lib/readingStats';
-import { isBookEntry, type Book, type ListEntry, type ListSnapshot, type LocationOption } from '../lib/types';
+import {
+  isBookEntry,
+  type ListEntry,
+  type ListSnapshot,
+  type ListType,
+  type LocationOption,
+  type Note,
+} from '../lib/types';
 import { EditableTitle } from './EditableTitle';
 import { HideReadToggle } from './HideReadToggle';
-import { BookRow } from './BookRow';
 import { DividerInsertZone } from './DividerInsertZone';
 import { DividerRow } from './DividerRow';
+import { ItemRow } from './ItemRow';
 import { ReadingStats } from './ReadingStats';
 
 interface Props {
@@ -71,6 +92,7 @@ function requireOnline(readOnly: boolean): boolean {
 
 export function ReadingListPage({ listId, readOnly = false, onListRenamed, onServingFromCacheChange }: Props) {
   const [listName, setListName] = useState('');
+  const [listType, setListType] = useState<ListType>('mixed');
   const [entries, setEntries] = useState<ListEntry[]>([]);
   const [locations, setLocations] = useState<LocationOption[]>([]);
   const [snapshot, setSnapshot] = useState<ListSnapshot | null>(null);
@@ -101,6 +123,7 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
     if (locs) setLocations(locs);
     if (!cached) return false;
     setListName(cached.list.list_name);
+    setListType(listTypeOf(cached.list));
     setEntries(cached.entries);
     if (!silent) {
       setSnapshot(snapshotFromEntries(cached.list.list_name, cached.entries));
@@ -118,6 +141,7 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
     try {
       const [{ list, entries: fetchedEntries }, locs] = await Promise.all([fetchListDetail(listId), fetchLocations()]);
       setListName(list.list_name);
+      setListType(listTypeOf(list));
       setEntries(fetchedEntries);
       setLocations(locs);
       writeCachedListDetail(listId, list, fetchedEntries);
@@ -197,7 +221,12 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
 
   const visibleEntries = useMemo(() => filterVisibleEntries(entries, hideRead), [entries, hideRead]);
   const readingStats = useMemo(() => calculateListReadingStats(entries), [entries]);
-  const currentDateGap = useMemo(() => calculateCurrentDateGap(entries), [entries]);
+  const singleType = useMemo(() => singleTypeOf(listType, entries), [listType, entries]);
+  const wording = wordingFor(singleType);
+  const currentDateGap = useMemo(
+    () => (singleType === 'comic' ? calculateCurrentDateGap(entries) : undefined),
+    [singleType, entries]
+  );
 
   const visibleEntryIds = useMemo(
     () => visibleEntries.map((entry) => entry.entry_id),
@@ -231,43 +260,27 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
     onListRenamed?.();
   }
 
-  async function handleToggleComplete(bookId: number, completed: boolean) {
+  async function handleToggleComplete(item: ListItem, completed: boolean) {
     if (!requireOnline(readOnly)) return;
-    setEntries((prev) =>
-      prev.map((entry) =>
-        isBookEntry(entry) && entry.book_id === bookId
-          ? {
-              ...entry,
-              book: {
-                ...entry.book,
-                completed,
-                completed_date: completed ? new Date().toISOString() : null,
-              },
-            }
-          : entry
-      )
-    );
+    setEntries((prev) => updateItem(prev, item, (entry) => withCompleted(entry, completed)));
     try {
-      await setBookCompleted(bookId, completed);
-      void loadHistoricStats();
+      if (item.type === 'comic') {
+        await setBookCompleted(item.id, completed);
+        void loadHistoricStats();
+      } else {
+        await setItemStatus(item.id, completed ? 'completed' : 'not_started');
+      }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Failed to update.');
       void load();
     }
   }
 
-  async function handleLocationChange(bookId: number, slot: 1 | 2 | 3, locationId: number | null) {
+  async function handleLocationChange(item: ListItem, slot: 1 | 2, locationId: number | null) {
     if (!requireOnline(readOnly)) return;
-    const field = (['location1_id', 'location2_id', 'location3_id'] as const)[slot - 1];
-    setEntries((prev) =>
-      prev.map((entry) =>
-        isBookEntry(entry) && entry.book_id === bookId
-          ? { ...entry, book: { ...entry.book, [field]: locationId } }
-          : entry
-      )
-    );
+    setEntries((prev) => updateItem(prev, item, (entry) => withLocation(entry, slot, locationId)));
     try {
-      await setBookLocation(bookId, slot, locationId);
+      await (item.type === 'comic' ? setBookLocation : setItemLocation)(item.id, slot, locationId);
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Failed to update location.');
       void load();
@@ -303,12 +316,12 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
     }
   }
 
-  async function handleInsertDivider(beforeEntryId: number, belowBook: Book) {
+  async function handleInsertDivider(below: ContentEntry) {
     if (!requireOnline(readOnly)) return;
-    const name = defaultDividerName(belowBook);
-    // Under hide-read, beforeEntryId is the visible unread comic the divider
+    const name = defaultDividerName(toListItem(below));
+    // Under hide-read, this is the visible unread item the divider
     // should precede — that maps 1:1 to the full-list insert target.
-    const insertBeforeId = resolveDividerInsertBeforeEntryId(beforeEntryId);
+    const insertBeforeId = resolveDividerInsertBeforeEntryId(below.entry_id);
     try {
       await createSectionDivider(listId, name, insertBeforeId);
       await load({ silent: true });
@@ -329,40 +342,24 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
     );
   }
 
-  async function handleAddNote(bookId: number, text: string) {
+  async function handleAddNote(item: ListItem, text: string) {
     if (!requireOnline(readOnly)) return;
     try {
-      const note = await addNote(bookId, text);
-      setEntries((prev) =>
-        prev.map((entry) =>
-          isBookEntry(entry) && entry.book_id === bookId
-            ? { ...entry, book: { ...entry.book, notes: [...entry.book.notes, note] } }
-            : entry
-        )
-      );
+      const note = await (item.type === 'comic' ? addNote : addItemNote)(item.id, text);
+      setEntries((prev) => updateItem(prev, item, (entry) => withNotes(entry, (notes) => [...notes, note])));
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Failed to add note.');
     }
   }
 
+  function changeNotes(change: (notes: Note[]) => Note[]) {
+    setEntries((prev) => prev.map((entry) => (isContentEntry(entry) ? withNotes(entry, change) : entry)));
+  }
+
   async function handleUpdateNote(noteId: number, text: string) {
     if (!requireOnline(readOnly)) return;
     const previousEntries = entries;
-    setEntries((prev) =>
-      prev.map((entry) =>
-        isBookEntry(entry)
-          ? {
-              ...entry,
-              book: {
-                ...entry.book,
-                notes: entry.book.notes.map((note) =>
-                  note.note_id === noteId ? { ...note, note_text: text } : note
-                ),
-              },
-            }
-          : entry
-      )
-    );
+    changeNotes((notes) => notes.map((note) => (note.note_id === noteId ? { ...note, note_text: text } : note)));
     try {
       await updateNote(noteId, text);
     } catch (e) {
@@ -374,19 +371,7 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
   async function handleDeleteNote(noteId: number) {
     if (!requireOnline(readOnly)) return;
     const previousEntries = entries;
-    setEntries((prev) =>
-      prev.map((entry) =>
-        isBookEntry(entry)
-          ? {
-              ...entry,
-              book: {
-                ...entry.book,
-                notes: entry.book.notes.filter((note) => note.note_id !== noteId),
-              },
-            }
-          : entry
-      )
-    );
+    changeNotes((notes) => notes.filter((note) => note.note_id !== noteId));
     try {
       await deleteNote(noteId);
     } catch (e) {
@@ -434,10 +419,11 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
         <div className="list-toolbar-title">
           <EditableTitle title={listName} onSave={handleTitleSave} disabled={readOnly} />
         </div>
-        <HideReadToggle checked={hideRead} onChange={handleHideReadChange} />
+        <HideReadToggle wording={wording} checked={hideRead} onChange={handleHideReadChange} />
       </div>
 
       <ReadingStats
+        wording={wording}
         stats={readingStats}
         activity={readingActivity}
         currentDateGap={currentDateGap}
@@ -449,18 +435,24 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
           <div className="book-list">
             {visibleEntries.map((entry, idx) => (
               <Fragment key={entry.entry_id}>
-                {entry.entry_type === 'book' && (
+                {isContentEntry(entry) && (
                   <DividerInsertZone
-                    label={`Insert section divider above ${entry.book.series}`}
+                    label={`Insert section divider above ${entry.book?.series ?? toListItem(entry).title}`}
                     disabled={readOnly}
-                    onInsert={() => void handleInsertDivider(entry.entry_id, entry.book)}
+                    onInsert={() => void handleInsertDivider(entry)}
                   />
                 )}
-                {entry.entry_type === 'book' ? (
-                  <BookRow
+                {isContentEntry(entry) ? (
+                  <ItemRow
                     key={entry.entry_id}
                     entryId={entry.entry_id}
-                    book={entry.book}
+                    item={toListItem(entry)}
+                    comicCover={
+                      entry.entry_type === 'book'
+                        ? { sourceUrl: entry.book.thumbnail, cachedAt: entry.book.thumbnail_cached_at }
+                        : undefined
+                    }
+                    coverUrl={entry.entry_type === 'item' ? entry.item.cover_url : undefined}
                     locations={locations}
                     isFirst={idx === 0}
                     isLast={idx === visibleEntries.length - 1}
@@ -488,10 +480,10 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
               </Fragment>
             ))}
             {entries.length === 0 && (
-              <p className="app-status">No comics in this list yet — add some from the browser extension.</p>
+              <p className="app-status">{`No ${wording.plural} in this list yet — add some from the browser extension.`}</p>
             )}
             {entries.length > 0 && hideRead && visibleEntries.length === 0 && (
-              <p className="app-status">All comics in this list are marked read.</p>
+              <p className="app-status">{`All ${wording.plural} in this list are marked ${wording.finished}.`}</p>
             )}
           </div>
         </SortableContext>

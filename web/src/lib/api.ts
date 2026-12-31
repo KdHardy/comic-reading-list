@@ -1,9 +1,10 @@
 import { supabase, WRITE_SECRET } from './supabaseClient';
+import { isContentEntry, withNotes } from './listItem';
 import { blobToBase64 } from './thumbnailCache';
 import {
-  type Book,
   type ListEntry,
   type ListSnapshot,
+  type ItemStatus,
   type LocationOption,
   type Note,
   type PullListIssue,
@@ -21,10 +22,17 @@ const BOOK_FIELDS = `
   location1_id, location2_id, location3_id, completed, completed_date
 `;
 
+const NOTE_FIELDS = 'note_id, note_text, created_at';
+
+const MEDIA_ITEM_FIELDS = `
+  item_id, media_type, kind, title, creator, url, release_date, release_year, cover_url,
+  status, progress_percent, progress_note, completed_date, location1_id, location2_id
+`;
+
 export async function fetchLists(): Promise<ReadingListSummary[]> {
   const { data, error } = await supabase
     .from('reading_list')
-    .select('list_id, list_name, completed, created_date, completed_date')
+    .select('list_id, list_name, completed, created_date, completed_date, list_type, is_ranked')
     .order('created_date', { ascending: true });
 
   if (error) throw error;
@@ -55,7 +63,7 @@ export async function fetchHistoricReadingData(): Promise<{
       supabase
         .from('list_entry')
         .select('list_id')
-        .eq('entry_type', 'book')
+        .neq('entry_type', 'divider')
         .order('entry_id', { ascending: true })
         .range(from, to)
     ),
@@ -84,11 +92,15 @@ export async function fetchHistoricReadingData(): Promise<{
 export async function fetchLocations(): Promise<LocationOption[]> {
   const { data, error } = await supabase
     .from('location')
-    .select('location_id, location_name')
+    .select('location_id, location_name, media_type')
     .order('location_id', { ascending: true });
 
   if (error) throw error;
   return data ?? [];
+}
+
+function oldestFirst(notes: Note[]): Note[] {
+  return [...notes].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 }
 
 export async function fetchListDetail(
@@ -98,7 +110,11 @@ export async function fetchListDetail(
     supabase.from('reading_list').select('*').eq('list_id', listId).single(),
     supabase
       .from('list_entry')
-      .select(`entry_id, list_id, entry_type, book_id, divider_name, read_order, book:book_id(${BOOK_FIELDS}, notes:note(note_id, book_id, note_text, created_at))`)
+      .select(
+        `entry_id, list_id, entry_type, book_id, item_id, divider_name, read_order,
+        book:book_id(${BOOK_FIELDS}, notes:note(book_id, ${NOTE_FIELDS})),
+        item:item_id(${MEDIA_ITEM_FIELDS}, notes:note(item_id, ${NOTE_FIELDS}))`
+      )
       .eq('list_id', listId)
       .order('read_order', { ascending: true })
       .order('entry_id', { ascending: true }),
@@ -110,17 +126,7 @@ export async function fetchListDetail(
   return {
     list: list as ReadingListSummary,
     entries: ((entries ?? []) as unknown as ListEntry[]).map((entry) =>
-      entry.entry_type === 'divider'
-        ? { ...entry, book: null }
-        : {
-            ...entry,
-            book: {
-              ...(entry.book as Book),
-              notes: [...((entry.book as Book).notes ?? [])].sort(
-                (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-              ),
-            },
-          }
+      isContentEntry(entry) ? withNotes(entry, oldestFirst) : entry
     ),
   };
 }
@@ -156,6 +162,25 @@ export async function setBookLocation(bookId: number, slot: 1 | 2 | 3, locationI
   const { error } = await supabase.rpc('set_book_location', {
     p_secret: WRITE_SECRET,
     p_book_id: bookId,
+    p_slot: slot,
+    p_location_id: locationId,
+  });
+  if (error) throw error;
+}
+
+export async function setItemStatus(itemId: number, status: ItemStatus): Promise<void> {
+  const { error } = await supabase.rpc('set_item_status', {
+    p_secret: WRITE_SECRET,
+    p_item_id: itemId,
+    p_status: status,
+  });
+  if (error) throw error;
+}
+
+export async function setItemLocation(itemId: number, slot: 1 | 2, locationId: number | null): Promise<void> {
+  const { error } = await supabase.rpc('set_item_location', {
+    p_secret: WRITE_SECRET,
+    p_item_id: itemId,
     p_slot: slot,
     p_location_id: locationId,
   });
@@ -223,6 +248,21 @@ export async function addNote(bookId: number, noteText: string): Promise<Note> {
   return {
     note_id: data as number,
     book_id: bookId,
+    note_text: noteText.trim(),
+    created_at: new Date().toISOString(),
+  };
+}
+
+export async function addItemNote(itemId: number, noteText: string): Promise<Note> {
+  const { data, error } = await supabase.rpc('add_item_note', {
+    p_secret: WRITE_SECRET,
+    p_item_id: itemId,
+    p_note_text: noteText,
+  });
+  if (error) throw error;
+  return {
+    note_id: data as number,
+    item_id: itemId,
     note_text: noteText.trim(),
     created_at: new Date().toISOString(),
   };

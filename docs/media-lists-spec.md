@@ -3,7 +3,8 @@
 Extends Comic Reading List from comics to **books, movies, TV, music, games, podcasts, YouTube videos
 and web pages**. Any list can hold a mix; you can limit a list to one type.
 
-- **Status:** draft v0.4 (2026-12-31). The database foundation (migration 0016) is live; nothing else is built yet.
+- **Status:** draft v0.4 (2026-12-31). Phase 1 is built: the database foundation, and an app that can show any
+  type. There is no way to add the new types yet.
 - **Progress and decision log:** [media-lists-progress.md](./media-lists-progress.md)
 - **Current app:** [comiclist-page.md](./comiclist-page.md), [pull-list-page.md](./pull-list-page.md)
 
@@ -181,8 +182,8 @@ moves the image, most likely for web pages. A placeholder with the type's icon c
 ### 5.1 One item shape
 
 `ListItem` is the common shape rows render: type, id, title, subtitle, cover, status, progress,
-locations and notes. A small registry holds what differs by type: label, icon, subtitle format,
-location choices and wording ("Read", "Watched", "Listened", "Played"). Adding a type
+locations and notes. A small registry holds what differs by type: label, icon
+and wording. Location choices come from `location.media_type`. Adding a type
 later means a detail table, a registry entry, and a search provider or extension adapter.
 
 ### 5.2 Reuse

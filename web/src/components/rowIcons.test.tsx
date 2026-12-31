@@ -1,25 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Book, DividerListEntry } from '../lib/types';
-import { BookRow } from './BookRow';
+import type { ListItem } from '../lib/listItem';
+import type { DividerListEntry } from '../lib/types';
 import { DividerRow } from './DividerRow';
+import { ItemRow } from './ItemRow';
 
-const book: Book = {
-  book_id: 7,
-  publisher: 'Marvel',
-  series: 'Amazing Spider-Man',
-  volume: null,
-  number: '1',
-  event: null,
-  publish_date: '2021-06-02',
-  thumbnail: null,
-  thumbnail_mime: null,
-  thumbnail_cached_at: null,
-  location1_id: null,
-  location2_id: null,
-  location3_id: null,
+const item: ListItem = {
+  type: 'comic',
+  id: 7,
+  title: 'Amazing Spider-Man #1',
+  creator: 'Marvel',
+  released: 'Jun 02, 2021',
+  url: null,
   completed: false,
-  completed_date: null,
+  progress: null,
+  locationIds: [null, null],
   notes: [],
 };
 
@@ -33,12 +28,12 @@ const dividerEntry: DividerListEntry = {
   book: null,
 };
 
-describe('divider rows use the same drag/delete affordances as book rows', () => {
+describe('divider rows use the same drag/delete affordances as item rows', () => {
   it('renders identical drag-handle text and class', () => {
     const { unmount } = render(
-      <BookRow
+      <ItemRow
         entryId={7}
-        book={book}
+        item={item}
         locations={[]}
         isFirst={false}
         isLast={false}

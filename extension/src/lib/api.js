@@ -49,8 +49,12 @@ async function supabaseSelect(table, query) {
   return res.json();
 }
 
-async function fetchLists() {
-  return supabaseSelect('reading_list', 'select=list_id,list_name&order=created_date.asc');
+/** Lists that take comics: lists limited to another type would refuse them. */
+async function fetchComicLists() {
+  return supabaseSelect(
+    'reading_list',
+    'select=list_id,list_name&list_type=in.(mixed,comic)&order=created_date.asc'
+  );
 }
 
 async function createList(name) {
