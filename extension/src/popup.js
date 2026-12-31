@@ -23,7 +23,7 @@ async function init() {
 // storage so it survives the popup closing during capture mode), otherwise the first list.
 async function loadLists(selectId) {
   try {
-    const lists = await fetchLists();
+    const lists = await fetchComicLists();
     listSelect.innerHTML = '';
     for (const list of lists) {
       const opt = document.createElement('option');

@@ -46,6 +46,7 @@ describe('snapshotFromEntries', () => {
           location3_id: 4,
         },
       ],
+      items: [],
       dividers: [
         {
           entry_id: 11,

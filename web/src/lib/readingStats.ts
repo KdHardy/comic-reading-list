@@ -1,4 +1,5 @@
-import type { Book } from './types';
+import { isContentEntry, toListItem } from './listItem';
+import type { ListEntry } from './types';
 
 /** Counts for the list being viewed. */
 export interface ListReadingStats {
@@ -10,10 +11,6 @@ export interface ListReadingStats {
 export interface ReadingActivity {
   completedThisWeek: number;
   currentStreak: number;
-}
-
-interface ReadingStatsRow {
-  book: Pick<Book, 'completed'> | null;
 }
 
 export function startOfLocalDay(date: Date): Date {
@@ -30,14 +27,14 @@ export function localDayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-export function calculateListReadingStats(rows: readonly ReadingStatsRow[]): ListReadingStats {
+export function calculateListReadingStats(entries: readonly ListEntry[]): ListReadingStats {
   let total = 0;
   let completed = 0;
 
-  for (const row of rows) {
-    if (!row.book) continue;
+  for (const entry of entries) {
+    if (!isContentEntry(entry)) continue;
     total += 1;
-    if (row.book.completed) completed += 1;
+    if (toListItem(entry).completed) completed += 1;
   }
 
   return { total, completed };

@@ -64,6 +64,11 @@ export async function createDatabase({ last, productionShape = true }) {
 export async function readSchema(db) {
   // Function bodies are compared without comments or spacing, which production has fewer of.
   const list = async (sql) => (await db.query(sql)).rows.map((row) => row.x).sort();
+  // The order of the grants in a permission list means nothing.
+  const listWithGrants = async (sql) =>
+    (await list(sql))
+      .map((x) => x.replace(/\{([^{}]*)\}$/, (_, grants) => `{${grants.split(',').sort().join(',')}}`))
+      .sort();
   const columns = {};
   const columnRows = await db.query(`
     select c.relname as t,
@@ -92,10 +97,10 @@ export async function readSchema(db) {
       select tablename || ' | ' || policyname || ' | ' || cmd || ' | ' || roles::text || ' | '
         || coalesce(qual, '') || ' | ' || coalesce(with_check, '') as x
       from pg_policies where schemaname = 'public'`),
-    tables: await list(`
+    tables: await listWithGrants(`
       select relname || ' ' || relrowsecurity || ' ' || coalesce(relacl::text, '') as x
       from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')`),
-    functions: await list(String.raw`
+    functions: await listWithGrants(String.raw`
       select oid::regprocedure || ' ' || prosecdef || ' ' || coalesce(proconfig::text, '') || ' '
         || md5(regexp_replace(regexp_replace(prosrc, '--[^\n]*', '', 'g'), '\s+', '', 'g')) || ' ' || coalesce(proacl::text, '') as x
       from pg_proc where pronamespace = 'public'::regnamespace`),

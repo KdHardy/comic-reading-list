@@ -240,7 +240,7 @@ input:not([type]) {
 
 .reading-stats-list {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--stat-count, 5), 1fr);
   margin: 0;
 }
 
@@ -440,8 +440,19 @@ input:not([type]) {
   display: block;
 }
 
+.item-cover-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+}
+
 .book-title {
   font-weight: 600;
+}
+
+.book-title a {
+  color: inherit;
 }
 
 .book-meta {

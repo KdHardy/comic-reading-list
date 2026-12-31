@@ -1,15 +1,30 @@
+/** The types that live in `media_item`. Here `book` is a novel or nonfiction book. */
+export type MediaType = 'book' | 'movie' | 'tv' | 'music' | 'game' | 'podcast' | 'youtube' | 'web_page';
+
+/** Anything a list can hold. Comics live in the `book` table; see `Book`. */
+export type ItemType = 'comic' | MediaType;
+
+/** `mixed` takes anything; any other value limits the list to that type. */
+export type ListType = 'mixed' | ItemType;
+
 export interface LocationOption {
   location_id: number;
   location_name: string;
+  /** Missing in data cached before locations had a type. */
+  media_type?: ItemType;
 }
 
 export interface Note {
   note_id: number;
-  book_id: number;
+  /** Set for a comic's note. */
+  book_id?: number | null;
+  /** Set for any other item's note. */
+  item_id?: number | null;
   note_text: string;
   created_at: string;
 }
 
+/** A comic issue. */
 export interface Book {
   book_id: number;
   publisher: string | null;
@@ -26,6 +41,28 @@ export interface Book {
   location3_id: number | null;
   completed: boolean;
   completed_date: string | null;
+  notes: Note[];
+}
+
+export type ItemStatus = 'not_started' | 'in_progress' | 'completed' | 'abandoned';
+
+/** An item of any type other than comics. */
+export interface MediaItem {
+  item_id: number;
+  media_type: MediaType;
+  kind: string | null;
+  title: string;
+  creator: string | null;
+  url: string | null;
+  release_date: string | null;
+  release_year: number | null;
+  cover_url: string | null;
+  status: ItemStatus;
+  progress_percent: number | null;
+  progress_note: string | null;
+  completed_date: string | null;
+  location1_id: number | null;
+  location2_id: number | null;
   notes: Note[];
 }
 
@@ -52,7 +89,16 @@ export interface DividerListEntry extends ListEntryBase {
   book: null;
 }
 
-export type ListEntry = BookListEntry | DividerListEntry;
+export interface ItemListEntry extends ListEntryBase {
+  entry_type: 'item';
+  book_id: null;
+  item_id: number;
+  divider_name: null;
+  book: null;
+  item: MediaItem;
+}
+
+export type ListEntry = BookListEntry | ItemListEntry | DividerListEntry;
 
 export function isBookEntry(entry: ListEntry): entry is BookListEntry {
   return entry.entry_type === 'book';
@@ -64,6 +110,10 @@ export interface ReadingListSummary {
   completed: boolean;
   created_date: string;
   completed_date: string | null;
+  /** Missing in data cached before lists had a type; use `listTypeOf`. */
+  list_type?: ListType;
+  /** Missing in data cached before lists could be ranked. */
+  is_ranked?: boolean;
 }
 
 /** Snapshot of a list's editable state, captured on page load, used to power the Revert button. */
@@ -78,6 +128,17 @@ export interface ListSnapshot {
     location1_id: number | null;
     location2_id: number | null;
     location3_id: number | null;
+  }[];
+  items: {
+    entry_id: number;
+    item_id: number;
+    read_order: number;
+    status: ItemStatus;
+    completed_date: string | null;
+    progress_percent: number | null;
+    progress_note: string | null;
+    location1_id: number | null;
+    location2_id: number | null;
   }[];
   dividers: {
     entry_id: number;
