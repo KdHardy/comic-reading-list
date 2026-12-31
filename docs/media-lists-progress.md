@@ -92,7 +92,7 @@ extension pull request.
 - [ ] Podcast search (check iTunes Search for shows and episodes first)
 - [ ] Rows for albums, songs, podcasts and episodes
 - [ ] Extension: Apple Music and Apple Podcasts adapters
-- [ ] Add the saved My Marvelous Year episode list ([future lists](./future-lists/README.md)); it needs a place for the Marvel years each episode covers
+- [ ] Add the saved My Marvelous Year episode list ([future lists](./future-lists/README.md)); it needs a place for the Marvel years each episode covers, and its JSON copy lists the comics to match
 
 ## Phase 8: Extras
 
