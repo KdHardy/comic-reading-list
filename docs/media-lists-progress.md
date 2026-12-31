@@ -42,16 +42,18 @@ the extension is reloaded. **Next:** Phase 2, books.
 
 ## Phase 2: Books
 
-- [ ] `prose_book` table and book locations
+- [ ] Migration 0017: `prose_book` table; book locations (Hardback, Paperback, Kindle, Kobo, Audible, Libby); `owned` on comics and every other type, with revert support
+- [ ] Owned checkbox on every row, comics included
 - [ ] Confirm Open Library cover links display in the app
 - [ ] `media-search` Edge Function with a book adapter and rate cap
 - [ ] New-list form with optional type (Mixed by default); type icons in the list picker and on mixed rows; `#/list/<id>` URLs
 - [ ] Search-and-add and manual entry
-- [ ] Book rows: author, year, location, status
+- [ ] Book rows: author (always shown), year, location, status
 - [ ] Extension: `mediaType` on captured items, type menu, list picker that respects list types, neutral wording
 - [ ] Extension: Amazon adapter tells comics from books; tested on saved pages of both
 - [ ] Check: the same book added from Amazon and from search gives one item
 - [ ] Check: build the "Books from 2026" list for real
+- [ ] Check: every book on the two sample lists in `docs/sample-lists/` can be found by search and added, on a test database
 
 ## Phase 3: Games
 
@@ -126,3 +128,7 @@ the extension is reloaded. **Next:** Phase 2, books.
 | 2026-12-31 | An unlimited list holding only one type is worded for that type; an empty one is worded for comics | Built |
 | 2026-12-31 | "Read this week" and the streaks still count comics only, on every list. Counting other types waits for Phase 8 | Built |
 | 2026-12-31 | Hiding finished items also hides abandoned ones | Built |
+| 2026-12-31 | Books show their author on the list | Confirmed |
+| 2026-12-31 | Book locations are Hardback, Paperback, Kindle, Kobo, Audible and Libby (replaces the proposed set, which had Hoopla and no Kobo) | Confirmed |
+| 2026-12-31 | Every type, comics included, has a yes/no Owned value, separate from its location | Confirmed |
+| 2026-12-31 | Two New York Times book lists are kept in the repo as sample data, not in the live database | Confirmed |

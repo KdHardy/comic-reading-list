@@ -1,0 +1,33 @@
+{
+  "name": "Best Book of the Past 125 Years",
+  "description": "The New York Times Book Review, 2021. The 25 finalists in a vote by over 200,000 readers. Only the top five were ranked.",
+  "published_at": "https://www.nytimes.com/interactive/2021/12/28/books/best-book-winners.html",
+  "copied_from": "https://www.goodreads.com/list/show/169977.NY_Times_Best_Books_of_the_Past_125_years",
+  "books": [
+    {"rank": 1, "title": "To Kill a Mockingbird", "author": "Harper Lee"},
+    {"rank": 2, "title": "The Fellowship of the Ring", "author": "J.R.R. Tolkien"},
+    {"rank": 3, "title": "1984", "author": "George Orwell"},
+    {"rank": 4, "title": "One Hundred Years of Solitude", "author": "Gabriel García Márquez"},
+    {"rank": 5, "title": "Beloved", "author": "Toni Morrison"},
+    {"rank": null, "title": "All the Light We Cannot See", "author": "Anthony Doerr"},
+    {"rank": null, "title": "Catch-22", "author": "Joseph Heller"},
+    {"rank": null, "title": "The Catcher in the Rye", "author": "J.D. Salinger"},
+    {"rank": null, "title": "Charlotte's Web", "author": "E.B. White"},
+    {"rank": null, "title": "A Confederacy of Dunces", "author": "John Kennedy Toole"},
+    {"rank": null, "title": "A Fine Balance", "author": "Rohinton Mistry"},
+    {"rank": null, "title": "A Gentleman in Moscow", "author": "Amor Towles"},
+    {"rank": null, "title": "Gone with the Wind", "author": "Margaret Mitchell"},
+    {"rank": null, "title": "The Grapes of Wrath", "author": "John Steinbeck"},
+    {"rank": null, "title": "The Great Gatsby", "author": "F. Scott Fitzgerald"},
+    {"rank": null, "title": "The Handmaid's Tale", "author": "Margaret Atwood"},
+    {"rank": null, "title": "Harry Potter and the Sorcerer's Stone", "author": "J.K. Rowling"},
+    {"rank": null, "title": "Infinite Jest", "author": "David Foster Wallace"},
+    {"rank": null, "title": "A Little Life", "author": "Hanya Yanagihara"},
+    {"rank": null, "title": "Lolita", "author": "Vladimir Nabokov"},
+    {"rank": null, "title": "Lonesome Dove", "author": "Larry McMurtry"},
+    {"rank": null, "title": "The Overstory", "author": "Richard Powers"},
+    {"rank": null, "title": "A Prayer for Owen Meany", "author": "John Irving"},
+    {"rank": null, "title": "A Tree Grows in Brooklyn", "author": "Betty Smith"},
+    {"rank": null, "title": "Ulysses", "author": "James Joyce"}
+  ]
+}
