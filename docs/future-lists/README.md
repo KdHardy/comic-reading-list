@@ -6,3 +6,4 @@ One file per list.
 | List | Items | Type |
 | --- | --- | --- |
 | [50 years of text games](./50-years-of-text-games.md) | 50 | Games |
+| [Best PC games of the 80s and 90s](./best-pc-games-of-the-80s-and-90s.md) | 85 | Games |

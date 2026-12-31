@@ -61,7 +61,7 @@ extension pull request.
 - [ ] Status menu and progress on rows
 - [ ] Ranked lists show positions
 - [ ] Check: build the "Top games of all time" list for real
-- [ ] Add the saved "50 years of text games" list ([future lists](./future-lists/README.md))
+- [ ] Add the saved games lists ([future lists](./future-lists/README.md))
 
 ## Phase 4: Moving between lists
 
