@@ -31,9 +31,9 @@ const existingData = `
 
 // Built once, then copied for each test.
 const template = await createDatabase({ last: 15 });
-const builtSchema = await readSchema(template);
 await template.exec(existingData);
 await template.exec(migration);
+const migratedSchema = await readSchema(template);
 const templateData = await template.dumpDataDir('none');
 await template.close();
 
@@ -67,20 +67,22 @@ async function snapshotTables(db, columns) {
 
 const tests = {
   async 'the repo builds the schema production has'() {
-    const { capturedAt, postgres, ...expected } = production;
-    assert.deepEqual(builtSchema, expected);
+    const { capturedAt, postgres, lastMigration, ...expected } = production;
+    assert.equal(lastMigration, 16);
+    assert.deepEqual(migratedSchema, expected);
   },
 
   async 'the migration keeps existing data and can run twice, on both schema variants'() {
     for (const productionShape of [true, false]) {
       const db = await createDatabase({ last: 15, productionShape });
       await db.exec(existingData);
-      const before = await snapshotTables(db, production.columns);
+      const { columns } = await readSchema(db);
+      const before = await snapshotTables(db, columns);
       await db.exec(migration);
       const schema = await readSchema(db);
       await db.exec(migration);
       assert.deepEqual(await readSchema(db), schema);
-      assert.deepEqual(await snapshotTables(db, production.columns), before);
+      assert.deepEqual(await snapshotTables(db, columns), before);
 
       const entryChecks = schema.constraints.filter((c) => /^list_entry .*CHECK/.test(c));
       assert.equal(entryChecks.length, 1, 'one entry check, whatever the old ones were called');

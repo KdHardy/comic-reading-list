@@ -3,8 +3,7 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 1, database pull request. **Next:** apply migration 0016 to production, then the app and
-extension pull request.
+**Now:** Phase 1. The database part is live. **Next:** the app and extension pull request.
 
 | Phase | Status |
 | --- | --- |
@@ -34,7 +33,7 @@ extension pull request.
 - [x] Duplicate matching and link cleaning (spec 4.6)
 - [x] Revert handles items; `add_book_to_list` refuses lists limited to another type
 - [x] Migration tests: production constraint names, mixed lists take anything, limited lists only their type, reorder/delete/revert with items
-- [ ] Apply migration 0016 to production (needs the owner's go-ahead), before the web changes merge
+- [x] Apply migration 0016 to production (2026-12-31; existing data verified unchanged)
 - [ ] `ListItem` shape, type registry, and `ItemRow` split out of `BookRow`
 - [ ] Web and offline cache read `list_type`; location menus filter by type
 - [ ] Extension skips lists limited to another type when adding comics
