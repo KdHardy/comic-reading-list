@@ -5,6 +5,9 @@ lists, backed by Supabase, plus a browser extension that scrapes comic details f
 sites and adds them to a list. See [PLAN.md](PLAN.md) for the full design rationale, feature
 checklist, and remaining work.
 
+**In planning:** support for books, movies, TV, music, games, podcasts, YouTube videos and
+web pages. See the [spec](docs/media-lists-spec.md) and [progress](docs/media-lists-progress.md).
+
 ## Project layout
 
 ```
@@ -180,6 +183,10 @@ See `supabase/migrations/0001_init_schema.sql` for the full definitions. Summary
   ComicVine series/volumes and story arcs); see `0012_stuart_metadata.sql`,
   `0013_stuart_schedule.sql` and [docs/stuart-metadata-agent.md](docs/stuart-metadata-agent.md)
   for setup (it needs a ComicVine API key).
+- `media_item`, `item_identifier` — items other than comics (books, movies, games and so on), which
+  `list_entry` and `note` can point to as well; also `reading_list.list_type` and
+  `location.media_type`. See `0016_media_items.sql` and
+  [docs/media-lists-spec.md](docs/media-lists-spec.md)
 - `app_secret` — single-row table holding the shared write secret; never exposed via the REST API
 
 All writes go through the RPC functions in the migrations (`add_book_to_list`,

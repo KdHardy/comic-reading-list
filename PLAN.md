@@ -209,6 +209,7 @@ Work was built in roughly this order (matching the original suggested implementa
 
 | Item | Notes |
 |---|---|
+| **Media Lists** | Books, movies, TV, music, games, podcasts, YouTube videos and web pages, in lists that can mix types. See [spec](docs/media-lists-spec.md) and [progress](docs/media-lists-progress.md). |
 | **iPad Safari extension** | Firefox iOS has no extensions. Safari Web Extensions require Xcode packaging/signing. Research only — not started. |
 | **Offline viewing** | Paused. Remote mobile edit/read via Cloudflare Pages is working. PWA caching or export could be a later phase. |
 | **Authenticated Marvel/DC adapters** | Current adapters target public marketing pages. Rebuilding against logged-in reader UIs would need live DOM inspection while authenticated. |
