@@ -49,7 +49,7 @@ it('saves changes to an item with the item functions, leaving the comic alone', 
   render(<ReadingListPage listId={1} />);
   const { comic, game } = await rows();
 
-  await userEvent.click(game.getByRole('checkbox'));
+  await userEvent.click(game.getByRole('checkbox', { name: /^Mark/ }));
   await userEvent.selectOptions(game.getByLabelText('Location 1'), 'Steam');
   await userEvent.click(game.getByRole('button', { name: 'Add note' }));
   await userEvent.type(game.getByPlaceholderText('Type a note…'), 'Great');
@@ -59,8 +59,8 @@ it('saves changes to an item with the item functions, leaving the comic alone', 
   expect(api.setItemStatus).toHaveBeenCalledWith(7, 'completed');
   expect(api.setItemLocation).toHaveBeenCalledWith(7, 1, 9);
   expect(api.addItemNote).toHaveBeenCalledWith(7, 'Great');
-  expect(game.getByRole('checkbox')).toBeChecked();
-  expect(comic.getByRole('checkbox')).not.toBeChecked();
+  expect(game.getByRole('checkbox', { name: /^Mark/ })).toBeChecked();
+  expect(comic.getByRole('checkbox', { name: /^Mark/ })).not.toBeChecked();
   expect(comic.queryByText('Great')).not.toBeInTheDocument();
   expect(api.setBookCompleted).not.toHaveBeenCalled();
   expect(api.setBookLocation).not.toHaveBeenCalled();
@@ -71,11 +71,40 @@ it('still saves changes to a comic with the comic functions', async () => {
   render(<ReadingListPage listId={1} />);
   const { comic, game } = await rows();
 
-  await userEvent.click(comic.getByRole('checkbox'));
+  await userEvent.click(comic.getByRole('checkbox', { name: /^Mark/ }));
   await userEvent.selectOptions(comic.getByLabelText('Location 2'), 'Local');
 
   expect(api.setBookCompleted).toHaveBeenCalledWith(7, true);
   expect(api.setBookLocation).toHaveBeenCalledWith(7, 2, 1);
-  expect(game.getByRole('checkbox')).not.toBeChecked();
+  expect(game.getByRole('checkbox', { name: /^Mark/ })).not.toBeChecked();
   expect(api.setItemStatus).not.toHaveBeenCalled();
+});
+
+it('marks comics and items as owned, and a comic at Local as owned', async () => {
+  render(<ReadingListPage listId={1} />);
+  const { comic, game } = await rows();
+
+  await userEvent.click(game.getByLabelText('Owned'));
+  expect(api.setItemOwned).toHaveBeenCalledWith(7, true);
+  expect(comic.getByLabelText('Owned')).not.toBeChecked();
+
+  await userEvent.selectOptions(comic.getByLabelText('Location 1'), 'Local');
+  expect(comic.getByLabelText('Owned')).toBeChecked();
+  expect(api.setBookOwned).not.toHaveBeenCalled(); // the database does it with the location
+
+  await userEvent.click(comic.getByLabelText('Owned'));
+  expect(api.setBookOwned).toHaveBeenCalledWith(7, false);
+});
+
+it('offers adding books only on lists that take them', async () => {
+  const { unmount } = render(<ReadingListPage listId={1} />);
+  await rows();
+  expect(screen.getByRole('button', { name: '+ Add books' })).toBeInTheDocument();
+  unmount();
+
+  localStorage.clear();
+  vi.mocked(api.fetchListDetail).mockResolvedValue({ list: { ...list, list_type: 'comic' }, entries: [] });
+  render(<ReadingListPage listId={1} />);
+  expect(await screen.findByText(/No comics in this list yet/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ Add books' })).not.toBeInTheDocument();
 });

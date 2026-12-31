@@ -22,7 +22,9 @@ import {
   revertList,
   setBookCompleted,
   setBookLocation,
+  setBookOwned,
   setItemLocation,
+  setItemOwned,
   setItemStatus,
   reorderListEntries,
   updateListTitle,
@@ -32,11 +34,13 @@ import {
 import { defaultDividerName } from '../lib/divider';
 import {
   isContentEntry,
+  meansOwned,
   toListItem,
   updateItem,
   withCompleted,
   withLocation,
   withNotes,
+  withOwned,
   type ContentEntry,
   type ListItem,
 } from '../lib/listItem';
@@ -70,6 +74,7 @@ import {
 } from '../lib/types';
 import { EditableTitle } from './EditableTitle';
 import { HideReadToggle } from './HideReadToggle';
+import { AddBookDialog } from './AddBookDialog';
 import { DividerInsertZone } from './DividerInsertZone';
 import { DividerRow } from './DividerRow';
 import { ItemRow } from './ItemRow';
@@ -90,6 +95,12 @@ function requireOnline(readOnly: boolean): boolean {
   return false;
 }
 
+function howToAdd(listType: ListType): string {
+  if (listType === 'book') return 'Use “+ Add books” above.';
+  if (listType === 'mixed') return 'Add comics from the browser extension, or books with “+ Add books” above.';
+  return 'Add some from the browser extension.';
+}
+
 export function ReadingListPage({ listId, readOnly = false, onListRenamed, onServingFromCacheChange }: Props) {
   const [listName, setListName] = useState('');
   const [listType, setListType] = useState<ListType>('mixed');
@@ -100,6 +111,7 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
   const [readingActivity, setReadingActivity] = useState<ReadingActivity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [addingBooks, setAddingBooks] = useState(false);
   const [reverting, setReverting] = useState(false);
   const [hideRead, setHideRead] = useState(() => readHideReadPreference(listId));
   const entriesRef = useRef(entries);
@@ -223,6 +235,7 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
   const readingStats = useMemo(() => calculateListReadingStats(entries), [entries]);
   const singleType = useMemo(() => singleTypeOf(listType, entries), [listType, entries]);
   const wording = wordingFor(singleType);
+  const takesBooks = listType === 'mixed' || listType === 'book';
   const currentDateGap = useMemo(
     () => (singleType === 'comic' ? calculateCurrentDateGap(entries) : undefined),
     [singleType, entries]
@@ -278,11 +291,28 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
 
   async function handleLocationChange(item: ListItem, slot: 1 | 2, locationId: number | null) {
     if (!requireOnline(readOnly)) return;
-    setEntries((prev) => updateItem(prev, item, (entry) => withLocation(entry, slot, locationId)));
+    const owned = meansOwned(item.type, locations.find((location) => location.location_id === locationId));
+    setEntries((prev) =>
+      updateItem(prev, item, (entry) => {
+        const moved = withLocation(entry, slot, locationId);
+        return owned ? withOwned(moved, true) : moved;
+      })
+    );
     try {
       await (item.type === 'comic' ? setBookLocation : setItemLocation)(item.id, slot, locationId);
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Failed to update location.');
+      void load();
+    }
+  }
+
+  async function handleOwnedChange(item: ListItem, owned: boolean) {
+    if (!requireOnline(readOnly)) return;
+    setEntries((prev) => updateItem(prev, item, (entry) => withOwned(entry, owned)));
+    try {
+      await (item.type === 'comic' ? setBookOwned : setItemOwned)(item.id, owned);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Failed to update.');
       void load();
     }
   }
@@ -419,6 +449,17 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
         <div className="list-toolbar-title">
           <EditableTitle title={listName} onSave={handleTitleSave} disabled={readOnly} />
         </div>
+        {takesBooks && (
+          <button
+            type="button"
+            className="add-item-button"
+            onClick={() => setAddingBooks(true)}
+            disabled={readOnly}
+            title={readOnly ? 'Requires network' : undefined}
+          >
+            + Add books
+          </button>
+        )}
         <HideReadToggle wording={wording} checked={hideRead} onChange={handleHideReadChange} />
       </div>
 
@@ -453,12 +494,14 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
                         : undefined
                     }
                     coverUrl={entry.entry_type === 'item' ? entry.item.cover_url : undefined}
+                    showType={singleType === null}
                     locations={locations}
                     isFirst={idx === 0}
                     isLast={idx === visibleEntries.length - 1}
                     orderingDisabled={orderingDisabled}
                     readOnly={readOnly}
                     onToggleComplete={handleToggleComplete}
+                    onOwnedChange={handleOwnedChange}
                     onMove={handleMove}
                     onLocationChange={handleLocationChange}
                     onRemove={handleRemove}
@@ -480,7 +523,7 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
               </Fragment>
             ))}
             {entries.length === 0 && (
-              <p className="app-status">{`No ${wording.plural} in this list yet — add some from the browser extension.`}</p>
+              <p className="app-status">{`No ${wording.plural} in this list yet. ${howToAdd(listType)}`}</p>
             )}
             {entries.length > 0 && hideRead && visibleEntries.length === 0 && (
               <p className="app-status">{`All ${wording.plural} in this list are marked ${wording.finished}.`}</p>
@@ -488,6 +531,14 @@ export function ReadingListPage({ listId, readOnly = false, onListRenamed, onSer
           </div>
         </SortableContext>
       </DndContext>
+
+      {addingBooks && (
+        <AddBookDialog
+          listId={listId}
+          onAdded={() => void load({ silent: true })}
+          onClose={() => setAddingBooks(false)}
+        />
+      )}
 
       <button
         type="button"

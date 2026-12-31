@@ -20,6 +20,7 @@ export interface ListItem {
   released: string | null;
   url: string | null;
   completed: boolean;
+  owned: boolean;
   progress: string | null;
   locationIds: [number | null, number | null];
   notes: Note[];
@@ -46,6 +47,7 @@ export function toListItem(entry: ContentEntry): ListItem {
       released: formatPublishDate(item.release_date) ?? item.release_year?.toString() ?? null,
       url: item.url,
       completed: item.status === 'completed',
+      owned: item.owned ?? false,
       progress: progressText(item.progress_percent, item.progress_note),
       locationIds: [item.location1_id, item.location2_id],
       notes: item.notes,
@@ -60,6 +62,7 @@ export function toListItem(entry: ContentEntry): ListItem {
     released: formatPublishDate(book.publish_date),
     url: null,
     completed: book.completed,
+    owned: book.owned ?? false,
     progress: null,
     // Location 3 is kept in the data model but hidden from the UI for now.
     locationIds: [book.location1_id, book.location2_id],
@@ -108,6 +111,17 @@ export function withLocation(entry: ContentEntry, slot: 1 | 2, locationId: numbe
   return entry.entry_type === 'item'
     ? { ...entry, item: { ...entry.item, [field]: locationId } }
     : { ...entry, book: { ...entry.book, [field]: locationId } };
+}
+
+export function withOwned(entry: ContentEntry, owned: boolean): ContentEntry {
+  return entry.entry_type === 'item'
+    ? { ...entry, item: { ...entry.item, owned } }
+    : { ...entry, book: { ...entry.book, owned } };
+}
+
+/** Choosing this place for a comic marks it as owned; the database does the same. */
+export function meansOwned(type: ItemType, location: LocationOption | undefined): boolean {
+  return type === 'comic' && location?.location_name === 'Local';
 }
 
 export function withNotes(entry: ContentEntry, change: (notes: Note[]) => Note[]): ContentEntry {

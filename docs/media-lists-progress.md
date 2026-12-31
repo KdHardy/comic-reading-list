@@ -3,14 +3,14 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 1 is built. Its app part goes live when the pull request merges; the extension part once
-the extension is reloaded. **Next:** Phase 2, books.
+**Now:** Phase 2. The database and app part is built. To go live, in this order: apply migration 0017,
+deploy `media-search`, merge. **Next:** adding books with the extension.
 
 | Phase | Status |
 | --- | --- |
 | 0. Groundwork | Done |
 | 1. Foundation | Done |
-| 2. Books | Not started |
+| 2. Books | In progress |
 | 3. Games | Not started |
 | 4. Moving between lists | Not started |
 | 5. Web pages and YouTube | Not started |
@@ -42,18 +42,20 @@ the extension is reloaded. **Next:** Phase 2, books.
 
 ## Phase 2: Books
 
-- [ ] Migration 0017: `prose_book` table; book locations (Hardback, Paperback, Kindle, Kobo, Audible, Libby); `owned` on comics and every other type, with revert support
-- [ ] Owned checkbox on every row, comics included
+- [x] Migration 0017: book locations (Hardback, Paperback, Kindle, Kobo, Audible, Libby); `owned` on comics and every other type, with revert support
+- [ ] Apply migration 0017 to production, then deploy `media-search`, before merging the app
+- [x] Owned checkbox on every row, comics included
 - [ ] Confirm Open Library cover links display in the app
-- [ ] `media-search` Edge Function with a book adapter and rate cap
-- [ ] New-list form with optional type (Mixed by default); type icons in the list picker and on mixed rows; `#/list/<id>` URLs
-- [ ] Search-and-add and manual entry
-- [ ] Book rows: author (always shown), year, location, status
+- [x] `media-search` Edge Function with a book adapter and rate cap
+- [x] New-list form with optional type (Mixed by default); type icons in the list picker and on mixed rows; `#/list/<id>` URLs
+- [x] Search-and-add and manual entry
+- [x] Book rows: author (always shown), year, location, status
 - [ ] Extension: `mediaType` on captured items, type menu, list picker that respects list types, neutral wording
 - [ ] Extension: Amazon adapter tells comics from books; tested on saved pages of both
 - [ ] Check: the same book added from Amazon and from search gives one item
 - [ ] Check: build the "Books from 2026" list for real
-- [ ] Check: every book on the two sample lists in `docs/sample-lists/` can be found by search and added, on a test database
+- [x] Check: both sample lists can be added on a test database, and the book they share is one item
+- [ ] Check: every book on the two sample lists in `docs/sample-lists/` can be found by search
 
 ## Phase 3: Games
 
@@ -132,3 +134,8 @@ the extension is reloaded. **Next:** Phase 2, books.
 | 2026-12-31 | Book locations are Hardback, Paperback, Kindle, Kobo, Audible and Libby (replaces the proposed set, which had Hoopla and no Kobo) | Confirmed |
 | 2026-12-31 | Every type, comics included, has a yes/no Owned value, separate from its location | Confirmed |
 | 2026-12-31 | Two New York Times book lists are kept in the repo as sample data, not in the live database | Confirmed |
+| 2026-12-31 | Comics at the location Local start as owned, the rest as not owned (Q12) | Confirmed |
+| 2026-12-31 | Choosing Local for a comic later also marks it as owned; choosing somewhere else doesn't undo that | Built in 0017 |
+| 2026-12-31 | No `prose_book` table yet: author, title and year are on `media_item`, and nothing shows or fills in its other fields. Add it when something does | Built in 0017 |
+| 2026-12-31 | The new-list form offers Mixed, comics and books. Each other type joins when it can be added | Built |
+| 2026-12-31 | Searches identify themselves as `MediaLists/1.0`, without a contact, and are capped at 30 a minute (Q10) | Built |

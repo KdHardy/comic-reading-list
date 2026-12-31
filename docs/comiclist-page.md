@@ -20,18 +20,20 @@ Auth model today: shared write secret (`app_secret` + `VITE_WRITE_SECRET`), not 
 
 | Item | Detail |
 | --- | --- |
-| Hash route | `#/` (anything other than `#/pull-list`) |
+| Hash route | `#/list/<id>`; `#/` opens the last list used |
 | Nav | Header **Reading Lists** · **Pull List** |
 | Page component | `web/src/components/ReadingListPage.tsx` |
 | Shell / picker | `web/src/App.tsx` — list `<select>`, **+ New list**, theme toggle; last list id in `localStorage` key `comic-reading-list:lastListId` |
 
 ### Main UI pieces
 
-- **List picker** — all `reading_list` rows; create via `create_reading_list` RPC; editable list title (`EditableTitle` → `update_list_title`).
+- **List picker** — all `reading_list` rows; an icon marks lists limited to one type; **+ New list** opens a form with an optional type (`create_list` RPC); editable list title (`EditableTitle` → `update_list_title`).
 - **Hide read** — `HideReadToggle`; preference per list: `comic-reading-list:hideRead:{listId}` (`'1'` / `'0'`).
 - **Reading stats** — `ReadingStats`: Total comics, Comics read (current list); Read this week, Current streak, Current date gap (collection-wide extras); historic “longest / best” details when available.
 - **Item rows** — `ItemRow` draws every type from the common `ListItem` shape (`lib/listItem.ts`). For a comic: complete checkbox, ▲/▼ + drag handle (`@dnd-kit`), thumbnail, title `{Series} (Vol {Volume}) #{Number}`, publisher + publish date, **Location 1 / Location 2** dropdowns, notes (`NoteList`), delete.
 - **Location 3** — column exists on `book`; **hidden in UI** (`toListItem` passes on `location1_id` and `location2_id` only).
+- **Owned** — a checkbox on every row. Choosing the location Local for a comic also ticks it.
+- **Add books** — `AddBookDialog`, on lists that take books: search through the `media-search` Edge Function (Open Library), or type one in.
 - **Section dividers** — `DividerRow` (inline rename / clear / complete / drag / delete; no left ▲/▼); insert via `DividerInsertZone` hover line + **+** above each **visible book**.
 - **Revert** — snapshot of list name + books/dividers at load (`listSnapshot.ts`); restores via `revert_list_entries_v2`.
 - **Refresh** — full load on `listId` change; silent reload on tab visibility + 20s poll while visible (extension adds).
@@ -113,7 +115,9 @@ From `web/src/lib/api.ts` (all pass `p_secret: WRITE_SECRET`):
 
 | Client | RPC |
 | --- | --- |
-| `createReadingList` | `create_reading_list` |
+| `createList` | `create_list` |
+| `addItemToList` | `add_item_to_list` |
+| `setBookOwned` / `setItemOwned` | `set_book_owned` / `set_item_owned` |
 | `updateListTitle` | `update_list_title` |
 | `setBookCompleted` / `setItemStatus` | `set_book_completed` / `set_item_status` |
 | `setBookLocation` / `setItemLocation` | `set_book_location` / `set_item_location` |

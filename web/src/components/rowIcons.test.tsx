@@ -13,6 +13,7 @@ const item: ListItem = {
   released: 'Jun 02, 2021',
   url: null,
   completed: false,
+  owned: false,
   progress: null,
   locationIds: [null, null],
   notes: [],
@@ -39,6 +40,7 @@ describe('divider rows use the same drag/delete affordances as item rows', () =>
         isLast={false}
         orderingDisabled={false}
         onToggleComplete={vi.fn()}
+        onOwnedChange={vi.fn()}
         onMove={vi.fn()}
         onLocationChange={vi.fn()}
         onRemove={vi.fn()}

@@ -19,6 +19,8 @@ interface Props {
   /** Comics store their covers; other types only link to one. */
   comicCover?: ComicCover;
   coverUrl?: string | null;
+  /** Say what type this is, for lists that hold several. */
+  showType?: boolean;
   /** Every location; the row offers the ones for its type. */
   locations: LocationOption[];
   isFirst: boolean;
@@ -26,6 +28,7 @@ interface Props {
   orderingDisabled: boolean;
   readOnly?: boolean;
   onToggleComplete: (item: ListItem, completed: boolean) => void;
+  onOwnedChange: (item: ListItem, owned: boolean) => void;
   onMove: (entryId: number, direction: 'up' | 'down') => void;
   onLocationChange: (item: ListItem, slot: 1 | 2, locationId: number | null) => void;
   onRemove: (entryId: number, title: string) => void;
@@ -41,12 +44,14 @@ export function ItemRow({
   item,
   comicCover,
   coverUrl,
+  showType = false,
   locations,
   isFirst,
   isLast,
   orderingDisabled,
   readOnly = false,
   onToggleComplete,
+  onOwnedChange,
   onMove,
   onLocationChange,
   onRemove,
@@ -108,6 +113,11 @@ export function ItemRow({
       {cover}
 
       <div className="book-title">
+        {showType && (
+          <span className="item-type" role="img" aria-label={MEDIA_TYPES[item.type].singular} title={MEDIA_TYPES[item.type].singular}>
+            {MEDIA_TYPES[item.type].icon}
+          </span>
+        )}
         {item.url ? (
           <a href={item.url} target="_blank" rel="noreferrer">
             {title}
@@ -123,26 +133,37 @@ export function ItemRow({
         {item.progress && <div className="item-progress">{item.progress}</div>}
       </div>
 
-      <div className="book-locations">
-        {(item.type === 'comic' || typeLocations.length > 0) &&
-          item.locationIds.map((locationId, idx) => (
-            <select
-              key={idx}
-              value={locationId ?? ''}
-              disabled={readOnly}
-              onChange={(e) =>
-                onLocationChange(item, (idx + 1) as 1 | 2, e.target.value ? Number(e.target.value) : null)
-              }
-              aria-label={`Location ${idx + 1}`}
-            >
-              <option value="">—</option>
-              {typeLocations.map((loc) => (
-                <option key={loc.location_id} value={loc.location_id}>
-                  {loc.location_name}
-                </option>
-              ))}
-            </select>
-          ))}
+      <div className="item-source">
+        <div className="book-locations">
+          {(item.type === 'comic' || typeLocations.length > 0) &&
+            item.locationIds.map((locationId, idx) => (
+              <select
+                key={idx}
+                value={locationId ?? ''}
+                disabled={readOnly}
+                onChange={(e) =>
+                  onLocationChange(item, (idx + 1) as 1 | 2, e.target.value ? Number(e.target.value) : null)
+                }
+                aria-label={`Location ${idx + 1}`}
+              >
+                <option value="">—</option>
+                {typeLocations.map((loc) => (
+                  <option key={loc.location_id} value={loc.location_id}>
+                    {loc.location_name}
+                  </option>
+                ))}
+              </select>
+            ))}
+        </div>
+        <label className="item-owned">
+          <input
+            type="checkbox"
+            checked={item.owned}
+            disabled={readOnly}
+            onChange={(e) => onOwnedChange(item, e.target.checked)}
+          />
+          Owned
+        </label>
       </div>
 
       <NoteList

@@ -461,6 +461,109 @@ input:not([type]) {
   line-height: 1.3;
 }
 
+.item-source {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.item-owned {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.item-owned input {
+  margin: 0;
+}
+
+.item-type {
+  margin-right: 6px;
+}
+
+.add-item-button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.add-item-button:hover:not(:disabled) {
+  background: var(--note-hover-bg);
+}
+
+.item-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.item-form input,
+.item-form select,
+.item-search input {
+  padding: 8px 10px;
+  font-size: 1rem;
+}
+
+.item-form-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.item-search {
+  display: flex;
+  gap: 8px;
+}
+
+.item-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-search button,
+.item-results button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.item-results {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-results li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.item-results .book-thumbnail {
+  flex: none;
+}
+
+.item-result-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .book-locations {
   display: flex;
   gap: 4px;
@@ -1123,8 +1226,26 @@ input:not([type]) {
     grid-area: meta;
   }
 
-  .book-locations {
+  .item-source {
     grid-area: locations;
+    align-items: stretch;
+  }
+
+  .item-owned {
+    align-self: flex-start;
+    min-height: 28px;
+    font-size: 0.85rem;
+  }
+
+  .list-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .list-toolbar-title {
+    flex-basis: 100%;
+  }
+
+  .book-locations {
     flex-wrap: wrap;
   }
 

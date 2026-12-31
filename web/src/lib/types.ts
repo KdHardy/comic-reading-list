@@ -41,6 +41,8 @@ export interface Book {
   location3_id: number | null;
   completed: boolean;
   completed_date: string | null;
+  /** Missing in data cached before Owned existed. */
+  owned?: boolean;
   notes: Note[];
 }
 
@@ -63,7 +65,19 @@ export interface MediaItem {
   completed_date: string | null;
   location1_id: number | null;
   location2_id: number | null;
+  owned?: boolean;
   notes: Note[];
+}
+
+/** An item to add to a list. Search results come in this form. */
+export interface NewItem {
+  media_type: MediaType;
+  title: string;
+  creator: string | null;
+  release_year?: number | null;
+  url?: string | null;
+  cover_url?: string | null;
+  identifiers?: { source: string; source_id: string }[];
 }
 
 /** PostgreSQL bigint entry IDs are currently within JavaScript's safe integer range. */
@@ -128,6 +142,7 @@ export interface ListSnapshot {
     location1_id: number | null;
     location2_id: number | null;
     location3_id: number | null;
+    owned?: boolean;
   }[];
   items: {
     entry_id: number;
@@ -139,6 +154,7 @@ export interface ListSnapshot {
     progress_note: string | null;
     location1_id: number | null;
     location2_id: number | null;
+    owned?: boolean;
   }[];
   dividers: {
     entry_id: number;
