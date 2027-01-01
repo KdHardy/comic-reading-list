@@ -52,11 +52,12 @@ extension can add books from Amazon; it still needs checking on real Amazon page
 - [x] Book rows: author (always shown), year, location, status
 - [x] Extension: `mediaType` on captured items, type menu, list picker that respects list types, neutral wording
 - [x] Extension: Amazon adapter tells comics from books; tested on made-up pages (`web/src/extension/`)
-- [ ] Check the Amazon adapter on real pages: print, Kindle, Audible, a comic issue and a graphic novel
+- [ ] Check the Amazon adapter on real pages: print, Kindle, Audible, a comic issue and a graphic novel. Has to be done in a browser: Amazon refuses automated access
 - [x] Check: the same book added from Amazon and from search gives one item (real extension, test database, made-up page)
 - [ ] Check: build the "Books from 2026" list for real
 - [x] Check: both sample lists can be added on a test database, and the book they share is one item
-- [ ] Check: every book on the two sample lists in `docs/sample-lists/` can be found by search
+- [x] Check: search for every book on the two sample lists in `docs/sample-lists/` (2027-01-01, title and author, on the live site): 112 of 124 found, 107 of them first
+- [ ] Search: show translated books under their English title. 8 of the 12 misses are there, but under the original title (seven translations) or the British one (Harry Potter)
 
 ## Phase 3: Games
 
