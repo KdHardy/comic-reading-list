@@ -3,7 +3,8 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 2. The database, search and app part is live. **Next:** adding books with the extension.
+**Now:** Phase 2. The database, search and app part is live. The
+extension can add books from Amazon; it still needs checking on real Amazon pages.
 
 | Phase | Status |
 | --- | --- |
@@ -49,9 +50,10 @@ same pull request as the work: tick the task, and log any decision that changes 
 - [x] New-list form with optional type (Mixed by default); type icons in the list picker and on mixed rows; `#/list/<id>` URLs
 - [x] Search-and-add and manual entry
 - [x] Book rows: author (always shown), year, location, status
-- [ ] Extension: `mediaType` on captured items, type menu, list picker that respects list types, neutral wording
-- [ ] Extension: Amazon adapter tells comics from books; tested on saved pages of both
-- [ ] Check: the same book added from Amazon and from search gives one item
+- [x] Extension: `mediaType` on captured items, type menu, list picker that respects list types, neutral wording
+- [x] Extension: Amazon adapter tells comics from books; tested on made-up pages (`web/src/extension/`)
+- [ ] Check the Amazon adapter on real pages: print, Kindle, Audible, a comic issue and a graphic novel
+- [x] Check: the same book added from Amazon and from search gives one item (real extension, test database, made-up page)
 - [ ] Check: build the "Books from 2026" list for real
 - [x] Check: both sample lists can be added on a test database, and the book they share is one item
 - [ ] Check: every book on the two sample lists in `docs/sample-lists/` can be found by search
@@ -138,3 +140,6 @@ same pull request as the work: tick the task, and log any decision that changes 
 | 2026-12-31 | No `prose_book` table yet: author, title and year are on `media_item`, and nothing shows or fills in its other fields. Add it when something does | Built in 0017 |
 | 2026-12-31 | The new-list form offers Mixed, comics and books. Each other type joins when it can be added | Built |
 | 2026-12-31 | Searches identify themselves as `MediaLists/1.0`, without a contact, and are capped at 30 a minute (Q10) | Built |
+| 2027-01-01 | The Amazon adapter drops what sellers add to titles ("A Novel", series and edition notes in brackets) so a book matches the same one found by search | Built |
+| 2027-01-01 | Graphic novels from Amazon start as comics; the type menu in the popup changes them to books. Sites that only have comics get no menu | Built |
+| 2027-01-01 | The extension is now called "Add to My Lists" | Proposed |

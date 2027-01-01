@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Add Comics to Reading List",
-  "version": "0.1.0",
-  "description": "Scrape comic details from supported sites and add them to your reading list.",
+  "name": "Add to My Lists",
+  "version": "0.2.0",
+  "description": "Add comics and books from supported sites to your lists.",
   "browser_specific_settings": {
     "gecko": {
       "id": "reading-list@example.com",
@@ -23,7 +23,7 @@
     }
   },
   "background": {
-    "scripts": ["src/lib/browser-polyfill.js", "src/lib/config.js", "src/lib/api.js", "src/lib/messaging.js", "src/background.js"]
+    "scripts": ["src/lib/browser-polyfill.js", "src/lib/config.js", "src/lib/mediaTypes.js", "src/lib/api.js", "src/lib/messaging.js", "src/background.js"]
   },
   "options_ui": {
     "page": "src/options.html",
