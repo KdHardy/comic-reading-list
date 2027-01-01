@@ -3,8 +3,8 @@
 Tracks the work described in [media-lists-spec.md](./media-lists-spec.md). Update this file in the
 same pull request as the work: tick the task, and log any decision that changes the spec.
 
-**Now:** Phase 2. The database and app part is built. To go live, in this order: apply migration 0017,
-deploy `media-search`, merge. **Next:** adding books with the extension.
+**Now:** Phase 2. The database, search and app part is live. The
+extension can add books from Amazon; it still needs checking on real Amazon pages.
 
 | Phase | Status |
 | --- | --- |
@@ -43,19 +43,21 @@ deploy `media-search`, merge. **Next:** adding books with the extension.
 ## Phase 2: Books
 
 - [x] Migration 0017: book locations (Hardback, Paperback, Kindle, Kobo, Audible, Libby); `owned` on comics and every other type, with revert support
-- [ ] Apply migration 0017 to production, then deploy `media-search`, before merging the app
+- [x] Apply migration 0017 to production and deploy `media-search` (2026-12-31; existing data verified unchanged, real searches work from the live site)
 - [x] Owned checkbox on every row, comics included
 - [ ] Confirm Open Library cover links display in the app
 - [x] `media-search` Edge Function with a book adapter and rate cap
 - [x] New-list form with optional type (Mixed by default); type icons in the list picker and on mixed rows; `#/list/<id>` URLs
 - [x] Search-and-add and manual entry
 - [x] Book rows: author (always shown), year, location, status
-- [ ] Extension: `mediaType` on captured items, type menu, list picker that respects list types, neutral wording
-- [ ] Extension: Amazon adapter tells comics from books; tested on saved pages of both
-- [ ] Check: the same book added from Amazon and from search gives one item
+- [x] Extension: `mediaType` on captured items, type menu, list picker that respects list types, neutral wording
+- [x] Extension: Amazon adapter tells comics from books; tested on made-up pages (`web/src/extension/`)
+- [ ] Check the Amazon adapter on real pages: print, Kindle, Audible, a comic issue and a graphic novel. Has to be done in a browser: Amazon refuses automated access
+- [x] Check: the same book added from Amazon and from search gives one item (real extension, test database, made-up page)
 - [ ] Check: build the "Books from 2026" list for real
 - [x] Check: both sample lists can be added on a test database, and the book they share is one item
-- [ ] Check: every book on the two sample lists in `docs/sample-lists/` can be found by search
+- [x] Check: search for every book on the two sample lists in `docs/sample-lists/` (2027-01-01, title and author, on the live site): 112 of 124 found, 107 of them first
+- [ ] Search: show translated books under their English title. 8 of the 12 misses are there, but under the original title (seven translations) or the British one (Harry Potter)
 
 ## Phase 3: Games
 
@@ -139,3 +141,6 @@ deploy `media-search`, merge. **Next:** adding books with the extension.
 | 2026-12-31 | No `prose_book` table yet: author, title and year are on `media_item`, and nothing shows or fills in its other fields. Add it when something does | Built in 0017 |
 | 2026-12-31 | The new-list form offers Mixed, comics and books. Each other type joins when it can be added | Built |
 | 2026-12-31 | Searches identify themselves as `MediaLists/1.0`, without a contact, and are capped at 30 a minute (Q10) | Built |
+| 2027-01-01 | The Amazon adapter drops what sellers add to titles ("A Novel", series and edition notes in brackets) so a book matches the same one found by search | Built |
+| 2027-01-01 | Graphic novels from Amazon start as comics; the type menu in the popup changes them to books. Sites that only have comics get no menu | Built |
+| 2027-01-01 | The extension is now called "Add to My Lists" | Proposed |

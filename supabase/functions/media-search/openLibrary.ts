@@ -24,6 +24,13 @@ const MAX_RESULTS = 12;
 const MAX_AUTHORS = 3;
 const TIMEOUT_MS = 10_000;
 
+/** Open Library can credit one person twice, under separate author records. */
+function authors(names: string[] = []): string | null {
+  const unique = new Map(names.map((name) => [name.trim().toLowerCase(), name.trim()]));
+  unique.delete('');
+  return [...unique.values()].slice(0, MAX_AUTHORS).join(', ') || null;
+}
+
 export async function searchBooks(query: string, fetchFn: typeof fetch = fetch): Promise<SearchResult[]> {
   const params = new URLSearchParams({
     q: query,
@@ -44,7 +51,7 @@ export async function searchBooks(query: string, fetchFn: typeof fetch = fetch):
       {
         media_type: 'book',
         title: doc.title,
-        creator: doc.author_name?.slice(0, MAX_AUTHORS).join(', ') || null,
+        creator: authors(doc.author_name),
         release_year: doc.first_publish_year ?? null,
         url: `https://openlibrary.org/works/${workId}`,
         cover_url: doc.cover_i && doc.cover_i > 0 ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : null,

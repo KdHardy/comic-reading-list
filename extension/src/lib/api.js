@@ -49,19 +49,46 @@ async function supabaseSelect(table, query) {
   return res.json();
 }
 
-/** Lists that take comics: lists limited to another type would refuse them. */
-async function fetchComicLists() {
-  return supabaseSelect(
-    'reading_list',
-    'select=list_id,list_name&list_type=in.(mixed,comic)&order=created_date.asc'
-  );
+async function fetchLists() {
+  return supabaseSelect('reading_list', 'select=list_id,list_name,list_type&order=created_date.asc');
 }
 
-async function createList(name) {
+async function createList(name, listType) {
   const config = await getConfig();
-  return supabaseRpc('create_reading_list', { p_secret: config.writeSecret, p_list_name: name });
+  return supabaseRpc('create_list', { p_secret: config.writeSecret, p_list_name: name, p_list_type: listType });
 }
 
+/** Adds a captured item to a list. Returns whether it was there already, when the server says. */
+async function addToList(listId, item) {
+  if (mediaTypeOf(item) === 'comic') {
+    await addBookToList(listId, item);
+    return { alreadyOnList: false };
+  }
+  const result = await addItemToList(listId, item);
+  return { alreadyOnList: result.already_on_list };
+}
+
+async function addItemToList(listId, item) {
+  const config = await getConfig();
+  if (!config.writeSecret) {
+    throw new Error('Write secret is missing. Open extension Settings and fill in the write secret.');
+  }
+  return supabaseRpcWithRetry('add_item_to_list', {
+    p_secret: config.writeSecret,
+    p_list_id: listId,
+    p_item: {
+      media_type: item.mediaType,
+      title: item.title,
+      creator: item.creator ?? null,
+      url: item.url ?? null,
+      cover_url: item.coverUrl ?? null,
+      release_date: item.releaseDate ?? null,
+      identifiers: item.identifiers ?? [],
+    },
+  });
+}
+
+/** Comics only: the database calls a comic issue a book. */
 async function addBookToList(listId, book) {
   const config = await getConfig();
   if (!config.writeSecret) {

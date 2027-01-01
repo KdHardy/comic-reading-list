@@ -2,27 +2,29 @@
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Add Comics to Reading List</title>
+    <title>Add to My Lists</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <div class="popup">
       <div class="popup-row" id="list-picker-row">
-        <select id="list-select" aria-label="Reading list"></select>
+        <select id="list-select" aria-label="List"></select>
         <button id="new-list-btn" type="button" title="Create a new list">+</button>
       </div>
 
       <div class="new-list-row" id="new-list-row" hidden>
         <input id="new-list-input" type="text" placeholder="New list name" aria-label="New list name" />
+        <select id="new-list-type" aria-label="What the new list holds"></select>
         <button id="new-list-confirm" type="button" class="icon-button icon-button-confirm" title="Create list">✔</button>
         <button id="new-list-cancel" type="button" class="icon-button icon-button-cancel" title="Cancel">✕</button>
       </div>
 
-      <button id="capture-btn" type="button" class="capture-button">📍 Add Comic from Page</button>
+      <button id="capture-btn" type="button" class="capture-button">📍 Add from Page</button>
 
       <ul id="pending-list" class="pending-list"></ul>
-      <p id="empty-message" class="empty-message">Use "Add Comic from Page" to select comics from the current tab.</p>
+      <p id="empty-message" class="empty-message">Use "Add from Page" to pick comics or books from the current tab.</p>
 
+      <p id="list-warning" class="list-warning" role="alert" hidden></p>
       <div class="popup-actions">
         <button id="cancel-btn" type="button">Cancel</button>
         <button id="submit-btn" type="button" class="primary">Submit</button>
@@ -33,6 +35,7 @@
 
     <script src="lib/browser-polyfill.js"></script>
     <script src="lib/config.js"></script>
+    <script src="lib/mediaTypes.js"></script>
     <script src="lib/api.js"></script>
     <script src="lib/messaging.js"></script>
     <script src="popup.js"></script>

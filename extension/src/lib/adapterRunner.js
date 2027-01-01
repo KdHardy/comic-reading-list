@@ -6,13 +6,13 @@
  * parseCard() (list pages) or parseDetailPage() (detail pages), then calls
  * initAdapter(adapter) once at the bottom of its file.
  *
- * Nothing happens on page load. When the user clicks "Add Comic from Page"
+ * Nothing happens on page load. When the user clicks "Add from Page"
  * in the popup, the popup messages this tab directly (MSG.ENTER_CAPTURE_MODE)
  * and this script arms capture mode:
- *   - Detail page (one book): the next click anywhere on the page adds it.
- *   - List page (many books): a highlight box is drawn over every detected
+ *   - Detail page (one item): the next click anywhere on the page adds it.
+ *   - List page (many items): a highlight box is drawn over every detected
  *     item right away, plus an "Add All" button; clicking a box adds just
- *     that book, clicking "Add All" adds every detected book.
+ *     that one, clicking "Add All" adds every detected item.
  * Escape cancels capture mode at any point without adding anything.
  */
 
@@ -34,7 +34,7 @@ function armCapture() {
 
   const pageType = currentAdapter.getPageType();
   if (!pageType) {
-    showBanner("This page isn't a recognized comic list or detail page.");
+    showBanner("Nothing to add was recognized on this page.");
     setTimeout(removeBanner, 2200);
     return;
   }
@@ -43,7 +43,7 @@ function armCapture() {
   document.addEventListener('keydown', onKeyDown, true);
 
   if (pageType === 'detail') {
-    showBanner('Click anywhere on the page to add this comic… (Esc to cancel)');
+    showBanner('Click anywhere on the page to add this item… (Esc to cancel)');
     document.addEventListener('click', onDetailClick, { capture: true, once: true });
   } else if (pageType === 'list') {
     showItemBoxes();
@@ -68,9 +68,10 @@ function onKeyDown(e) {
 function onDetailClick(e) {
   e.preventDefault();
   e.stopPropagation();
-  const book = currentAdapter.parseDetailPage();
-  reportItem(book);
-  showBanner('Added!');
+  const item = currentAdapter.parseDetailPage();
+  reportItem(item);
+  // Adapters that can find several types say which they took it for.
+  showBanner(item.mediaType ? `Added as a ${item.mediaType}!` : 'Added!');
   setTimeout(removeBanner, 1200);
   disarmCapture();
 }
@@ -78,7 +79,7 @@ function onDetailClick(e) {
 function showItemBoxes() {
   const cards = currentAdapter.getItemCards();
   if (cards.length === 0) {
-    showBanner('No comics detected on this page.');
+    showBanner('Nothing to add was found on this page.');
     setTimeout(() => {
       removeBanner();
       disarmCapture();
@@ -89,17 +90,16 @@ function showItemBoxes() {
   // Adapters may supply an optional getListHint() for page-specific advice
   // (e.g. scrolling to load lazy-loaded results).
   const hint = currentAdapter.getListHint?.();
-  showBanner(`Click a comic to add it, or use "Add All" below.${hint ? ` ${hint}` : ''} (Esc to cancel)`);
+  showBanner(`Click an item to add it, or use "Add All" below.${hint ? ` ${hint}` : ''} (Esc to cancel)`);
 
   cards.forEach((card) => {
     const box = document.createElement('div');
     box.className = 'reading-list-item-box';
-    box.title = 'Add this comic';
+    box.title = 'Add this item';
     box.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const book = currentAdapter.parseCard(card);
-      reportItem(book);
+      reportItem(currentAdapter.parseCard(card));
       showBanner('Added!');
       setTimeout(removeBanner, 1200);
       disarmCapture();
@@ -120,9 +120,8 @@ function showItemBoxes() {
     e.preventDefault();
     e.stopPropagation();
     for (const card of cards) {
-      const book = currentAdapter.parseCard(card);
       // eslint-disable-next-line no-await-in-loop
-      await reportItem(book);
+      await reportItem(currentAdapter.parseCard(card));
     }
     showBanner(`Added all ${cards.length}!`);
     setTimeout(removeBanner, 1500);
@@ -136,8 +135,8 @@ function removeItemBoxes() {
   document.getElementById('reading-list-add-all-button')?.remove();
 }
 
-async function reportItem(book) {
-  return sendToBackground(MSG.ITEM_DETECTED, book);
+async function reportItem(item) {
+  return sendToBackground(MSG.ITEM_DETECTED, item);
 }
 
 function showBanner(text) {

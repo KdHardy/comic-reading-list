@@ -1,7 +1,7 @@
 # Comic Reading List
 
 A solo-use app for building comic reading lists: a responsive web page for viewing/reordering
-lists, backed by Supabase, plus a browser extension that scrapes comic details from a handful of
+lists, backed by Supabase, plus a browser extension that reads comics and books from a handful of
 sites and adds them to a list. See [PLAN.md](PLAN.md) for the full design rationale, feature
 checklist, and remaining work.
 
@@ -158,7 +158,7 @@ Summary:
 | `leagueOfComicGeeks.js` | Verified (New Comics + series list pages, detail pages) |
 | `hoopla.js` | Verified (detail pages) |
 | `fandomWiki.js` | Verified (Fandom wiki comic list tables; e.g. Buffy publication order) |
-| `amazonComixology.js` | Best-effort — verify on live Amazon pages |
+| `amazonComixology.js` | Comics, and books in print, Kindle and Audible editions. Tested on made-up pages — verify on live Amazon pages |
 | `marvelUnlimited.js` | Best-effort — public marvel.com pages only |
 | `dcUniverseInfinite.js` | Best-effort — public dc.com pages only |
 

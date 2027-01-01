@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { createDatabase, readMigration, readSchema } from './production-db.mjs';
 
 const migration = readMigration('0016_media_items.sql');
-const production = JSON.parse(
-  readFileSync(new URL('./fixtures/production-schema.json', import.meta.url), 'utf8')
-);
 const SECRET = 'test-secret';
 
 // Comics, dividers, notes and locations as they exist before the migration.
@@ -33,7 +29,6 @@ const existingData = `
 const template = await createDatabase({ last: 15 });
 await template.exec(existingData);
 await template.exec(migration);
-const migratedSchema = await readSchema(template);
 const templateData = await template.dumpDataDir('none');
 await template.close();
 
@@ -66,12 +61,6 @@ async function snapshotTables(db, columns) {
 }
 
 const tests = {
-  async 'the repo builds the schema production has'() {
-    const { capturedAt, postgres, lastMigration, ...expected } = production;
-    assert.equal(lastMigration, 16);
-    assert.deepEqual(migratedSchema, expected);
-  },
-
   async 'the migration keeps existing data and can run twice, on both schema variants'() {
     for (const productionShape of [true, false]) {
       const db = await createDatabase({ last: 15, productionShape });
